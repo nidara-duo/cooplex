@@ -1,0 +1,9 @@
+[package]
+name = "winplex-bevy"
+version = "0.1.0"
+edition = "2021"
+description = "Bevy 2D frontend for WinPlex"
+
+[dependencies]
+winplex = { path = "../.." }
+bevy = { version = "0.20.1", default-features = false, features = ["2d", "ui"] }

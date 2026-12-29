@@ -1,0 +1,8 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# Tooling / local debug dumps
+/.cargo/config.toml
+*.log

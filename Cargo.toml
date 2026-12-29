@@ -1,0 +1,20 @@
+[workspace]
+members = [".", "crates/winplex-bevy", "crates/nora-core", "crates/nora-art", "crates/nora"]
+default-members = ["crates/nora"]
+resolver = "2"
+
+[package]
+name = "winplex"
+version = "0.1.0"
+edition = "2021"
+description = "Cooplex (WinPlex / Supaplex XXI Century) Rust core skeleton"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+strip = true

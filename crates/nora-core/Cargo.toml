@@ -1,0 +1,7 @@
+[package]
+name = "nora-core"
+version = "0.1.0"
+edition = "2021"
+description = "«Нора на двоих»: правила игры, уровни, генератор и бот-проверяльщик (без графики)"
+
+[dependencies]
