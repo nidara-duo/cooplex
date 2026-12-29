@@ -326,7 +326,7 @@ pub fn build(
                 .spawn((Root, Node { padding: UiRect::left(px(64)), row_gap: px(9), ..full(JustifyContent::Center, AlignItems::Start) }))
                 .with_children(|p| {
                     p.spawn((
-                        Text::new(if badger { "Cooplex\nна двоих" } else { "WinPlex\nна двоих" }),
+                        Text::new("Cooplex\nна двоих"),
                         k.font(76.0, 1000),
                         LineHeightTight::get(),
                         TextColor(CREAM),
@@ -1339,7 +1339,6 @@ pub fn act(
             }
             Go::BadgerMode => {
                 save.badger_mode = !save.badger_mode;
-                window.title = if save.badger_mode { "Cooplex на двоих".into() } else { "WinPlex HD — на двоих".into() };
                 ui.toast(if save.badger_mode {
                     "Пасхалка: включён режим барсука!"
                 } else {

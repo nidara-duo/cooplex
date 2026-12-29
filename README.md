@@ -6,7 +6,7 @@
 
 **«Cooplex на двоих» — неспешная новогодняя головоломка для двоих и классический WinPlex HD в одном клиенте на Rust + Bevy**
 
-[![Rust](https://img.shields.io/badge/Rust-2021-orange?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/Rust-2024-orange?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Bevy](https://img.shields.io/badge/Bevy-0.20-6b4fbb?style=flat-square)](https://bevyengine.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?style=flat-square&logo=windows&logoColor=white)](#-сборка-и-запуск)
 [![Co-op](https://img.shields.io/badge/Co--op-2%20игрока-1f9e9e?style=flat-square)](#-игра-вдвоём)
@@ -109,7 +109,7 @@
 
 ## 🛠️ Сборка и запуск
 
-Нужен стабильный Rust (edition 2021). Основная целевая платформа — **Windows**.
+Нужен стабильный Rust (edition 2024). Основная целевая платформа — **Windows**.
 
 ```bash
 # Запустить игру
@@ -128,7 +128,7 @@ cargo run --release -p cooplex-art --bin winplex_art
 cargo run -p winplex -- --help
 ```
 
-**Подарочная сборка для Windows:** скрипт `gift.ps1` собирает релиз и складывает готовую папку в `target\Подарок\WinPlex на двоих`.
+**Подарочная сборка для Windows:** скрипт `gift.ps1` собирает релиз и складывает готовую папку в `target\Подарок\Cooplex на двоих`.
 
 ### Полезные переменные окружения
 

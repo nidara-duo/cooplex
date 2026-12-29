@@ -225,7 +225,7 @@ fn snowball_stuns_an_enemy() {
 
 #[test]
 fn snapshot_restores_exactly_and_garbage_is_rejected() {
-    let level = gen::generate("t", 5, &gen::recipe(80, &mut rng::Rng(3)));
+    let level = generator::generate("t", 5, &generator::recipe(80, &mut rng::Rng(3)));
     let mut a = World::new(&level);
     let mut r = rng::Rng(1);
     let mut inputs = |n: usize| -> Vec<[Input; 2]> {
@@ -250,8 +250,8 @@ fn snapshot_restores_exactly_and_garbage_is_rejected() {
 fn random_play_never_breaks_the_board() {
     for seed in 0..40u64 {
         let mut r = rng::Rng(seed);
-        let recipe = gen::recipe((seed * 5 % 100) as i32, &mut r);
-        let mut w = World::new(&gen::generate("t", seed, &recipe));
+        let recipe = generator::recipe((seed * 5 % 100) as i32, &mut r);
+        let mut w = World::new(&generator::generate("t", seed, &recipe));
         w.step([Input::default(), Input::default().join(true)]);
         let mut held = [Input::default(); 2];
         for t in 0..1500 {

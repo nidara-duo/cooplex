@@ -4,7 +4,7 @@
 //! Существующие файлы не трогает: чтобы пересоздать уровень, удалите его и запустите снова.
 
 use cooplex_core::bot::{replay_to_text, solve, solve_exact, Replay};
-use cooplex_core::gen::{generate_solved, recipe};
+use cooplex_core::generator::{generate_solved, recipe};
 use cooplex_core::level::Level;
 use cooplex_core::rng::Rng;
 use cooplex_core::world::{Cell, Floor, Status, Tile};

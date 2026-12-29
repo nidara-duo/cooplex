@@ -181,7 +181,7 @@ pub fn local_time() -> (i32, u32, u32, u32, u32, u32) {
             year: u16, month: u16, weekday: u16, day: u16, hour: u16, minute: u16, second: u16, ms: u16,
         }
         #[link(name = "kernel32")]
-        extern "system" {
+        unsafe extern "system" {
             fn GetLocalTime(t: *mut SystemTime);
         }
         let mut t = SystemTime::default();

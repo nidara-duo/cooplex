@@ -63,7 +63,7 @@ fn play(rx: Receiver<Vec<PathBuf>>, started: &AtomicU32) {
 #[cfg(windows)]
 fn mci(command: &str) -> Option<String> {
     #[link(name = "winmm")]
-    extern "system" {
+    unsafe extern "system" {
         fn mciSendStringW(command: *const u16, answer: *mut u16, size: u32, window: isize) -> u32;
     }
     let text: Vec<u16> = command.encode_utf16().chain([0]).collect();

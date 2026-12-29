@@ -1,12 +1,12 @@
 [workspace]
 members = [".", "crates/winplex-bevy", "crates/cooplex-core", "crates/cooplex-art", "crates/cooplex"]
 default-members = ["crates/cooplex"]
-resolver = "2"
+resolver = "3"
 
 [package]
 name = "winplex"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 description = "Cooplex (WinPlex / Supaplex XXI Century) Rust core skeleton"
 
 [profile.dev]
