@@ -265,7 +265,7 @@ impl Game {
         let (tx, rx) = mpsc::channel();
         let day = save::today();
         std::thread::spawn(move || {
-            let _ = tx.send(cooplex_core::gen::daily(day));
+            let _ = tx.send(cooplex_core::generator::daily(day));
         });
         self.daily = Some(Mutex::new(rx));
     }

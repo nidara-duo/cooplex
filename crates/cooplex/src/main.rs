@@ -32,7 +32,7 @@ fn main() {
     let windowed = demo.is_some() || std::env::var_os("COOPLEX_WINDOW").is_some();
     let (_, month, day, ..) = save::local_time();
     let holidays = (month == 12 && day == 31) || (month == 1 && day <= 8);
-    let title = if save.badger_mode { "Cooplex на двоих" } else { "WinPlex HD — на двоих" };
+    let title = "Cooplex на двоих";
 
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
