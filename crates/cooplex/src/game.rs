@@ -8,7 +8,7 @@ use crate::save::{self, Save};
 use crate::ui::{Overlay, Screen, Ui};
 use crate::view::Fx;
 use bevy::prelude::*;
-use nora_core::{Dir, Event, Input, Level, Status, World, TICK_HZ};
+use cooplex_core::{Dir, Event, Input, Level, Status, World, TICK_HZ};
 use std::collections::VecDeque;
 use std::sync::{mpsc, Mutex};
 use winplex::game::live::Live;
@@ -265,7 +265,7 @@ impl Game {
         let (tx, rx) = mpsc::channel();
         let day = save::today();
         std::thread::spawn(move || {
-            let _ = tx.send(nora_core::gen::daily(day));
+            let _ = tx.send(cooplex_core::gen::daily(day));
         });
         self.daily = Some(Mutex::new(rx));
     }

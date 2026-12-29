@@ -1,6 +1,6 @@
 //! Каждое правило игры — на крошечной карте.
 
-use nora_core::*;
+use cooplex_core::*;
 
 fn world(map: &str) -> World {
     let text = format!("имя: тест\n---\n{map}");

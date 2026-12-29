@@ -1,0 +1,9 @@
+[package]
+name = "cooplex-art"
+version = "0.1.0"
+edition = "2021"
+description = "«Cooplex на двоих»: рисовальщик спрайтов (SDF-рендер на процессоре → atlas.png)"
+
+[dependencies]
+png = "0.18"
+rayon = "1.12"

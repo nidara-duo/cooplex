@@ -1,4 +1,4 @@
-//! Сохранение: простой текстовый файл `%APPDATA%\Нора на двоих\save.txt`.
+//! Сохранение: простой текстовый файл `%APPDATA%\Cooplex на двоих\save.txt`.
 
 use bevy::prelude::*;
 use std::collections::BTreeMap;
@@ -62,9 +62,9 @@ impl Default for Save {
 }
 
 fn path() -> PathBuf {
-    let base = std::env::var_os("NORA_SAVE_DIR")
+    let base = std::env::var_os("COOPLEX_SAVE_DIR")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("Нора на двоих")))
+        .or_else(|| std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("Cooplex на двоих")))
         .unwrap_or_else(|| PathBuf::from("."));
     base.join("save.txt")
 }

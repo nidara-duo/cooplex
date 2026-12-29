@@ -1,5 +1,5 @@
-//! Рисует всю графику игры и кладёт её в `crates/nora/assets/`.
-//! Запуск: `cargo run --release -p nora-art`. Нужен, только если хочется что-то перерисовать.
+//! Рисует всю графику игры и кладёт её в `crates/cooplex/assets/`.
+//! Запуск: `cargo run --release -p cooplex-art`. Нужен, только если хочется что-то перерисовать.
 
 mod badger;
 mod sdf;
@@ -587,7 +587,7 @@ fn wall(x: f32, y: f32) -> [f32; 4] {
 }
 
 fn main() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nora/assets");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cooplex/assets");
     let list = sprites();
     let rows = list.len().div_ceil(COLS);
     let (w, h) = (COLS * SLOT, rows * SLOT);

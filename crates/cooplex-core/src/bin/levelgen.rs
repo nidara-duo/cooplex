@@ -3,11 +3,11 @@
 //!
 //! Существующие файлы не трогает: чтобы пересоздать уровень, удалите его и запустите снова.
 
-use nora_core::bot::{replay_to_text, solve, solve_exact, Replay};
-use nora_core::gen::{generate_solved, recipe};
-use nora_core::level::Level;
-use nora_core::rng::Rng;
-use nora_core::world::{Cell, Floor, Status, Tile};
+use cooplex_core::bot::{replay_to_text, solve, solve_exact, Replay};
+use cooplex_core::gen::{generate_solved, recipe};
+use cooplex_core::level::Level;
+use cooplex_core::rng::Rng;
+use cooplex_core::world::{Cell, Floor, Status, Tile};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -155,7 +155,7 @@ fn build(n: usize, dir: &Path) -> Result<(String, String), String> {
     // Проверяем именно то, что окажется в файле, а не то, что было в памяти.
     let text = level.to_text();
     let again = Level::parse(&text)?;
-    let end = nora_core::bot::play(&again, &replay);
+    let end = cooplex_core::bot::play(&again, &replay);
     if end.status != Status::Won {
         return Err(format!("{n:02}: после записи в файл прохождение не совпало"));
     }

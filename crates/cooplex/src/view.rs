@@ -9,8 +9,8 @@ use crate::game::Game;
 use crate::save::{Save, DONE, GIFT, LEVELS};
 use crate::ui::{Screen, Ui};
 use bevy::prelude::*;
-use nora_core::rng::Rng;
-use nora_core::{Act, Cell, Dir, Event, Floor, Player, Status, Tile, World};
+use cooplex_core::rng::Rng;
+use cooplex_core::{Act, Cell, Dir, Event, Floor, Player, Status, Tile, World};
 
 #[derive(Clone, Copy)]
 pub enum Tex {
@@ -585,7 +585,7 @@ fn field(out: &mut Vec<Draw>, art: &Art, game: &mut Game, save: &Save, fx: &mut 
             d.flip = p.mirror && frame < pose::JOY && frame >= pose::WALK;
             out.push(d);
         } else {
-            kolobok_nora(out, wp, p, i, w.status, game.ended, t, at(c), px * size);
+            kolobok_cooplex(out, wp, p, i, w.status, game.ended, t, at(c), px * size);
         }
         if p.snowed > 0 {
             let k = p.snowed as f32 / 100.0;
@@ -646,7 +646,7 @@ pub fn ping_color(who: usize) -> Color {
 
 /// Отрисовка Колобка (P1 красный / P2 бирюзовый) в 50 новых уровнях.
 #[allow(clippy::too_many_arguments)]
-fn kolobok_nora(
+fn kolobok_cooplex(
     out: &mut Vec<Draw>,
     wp: &WinplexArt,
     p: &Player,

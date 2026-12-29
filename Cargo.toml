@@ -1,6 +1,6 @@
 [workspace]
-members = [".", "crates/winplex-bevy", "crates/nora-core", "crates/nora-art", "crates/nora"]
-default-members = ["crates/nora"]
+members = [".", "crates/winplex-bevy", "crates/cooplex-core", "crates/cooplex-art", "crates/cooplex"]
+default-members = ["crates/cooplex"]
 resolver = "2"
 
 [package]

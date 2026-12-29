@@ -4,7 +4,7 @@ use crate::midi::Midi;
 use crate::save::Save;
 use bevy::audio::{AudioSinkPlayback, PlaybackMode, Volume};
 use bevy::prelude::*;
-use nora_core::rng::Rng;
+use cooplex_core::rng::Rng;
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 use std::sync::{mpsc, Mutex};

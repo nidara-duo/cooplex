@@ -5,15 +5,15 @@ $root = $PSScriptRoot
 Push-Location $root
 try {
     $ErrorActionPreference = 'Continue'  # cargo пишет ход сборки в поток ошибок, это нормально
-    cargo build --release -p nora
+    cargo build --release -p cooplex
     if ($LASTEXITCODE -ne 0) { throw 'Сборка не удалась' }
 } finally { Pop-Location; $ErrorActionPreference = 'Stop' }
 
 $out = Join-Path $root 'target\Подарок'
 $dir = Join-Path $out 'WinPlex на двоих'
-$assets = Join-Path $root 'crates\nora\assets'
+$assets = Join-Path $root 'crates\cooplex\assets'
 New-Item -ItemType Directory -Force (Join-Path $dir 'Уровни'), (Join-Path $dir 'Лицензии шрифтов') | Out-Null
-Copy-Item (Join-Path $root 'target\release\nora.exe') (Join-Path $dir 'WinPlex на двоих.exe') -Force
+Copy-Item (Join-Path $root 'target\release\cooplex.exe') (Join-Path $dir 'WinPlex на двоих.exe') -Force
 # Письмо не затираем: в нём могут быть уже написаны свои слова.
 $letter = Join-Path $dir 'письмо.txt'
 if (-not (Test-Path $letter)) { Copy-Item (Join-Path $assets 'письмо.txt') $letter }

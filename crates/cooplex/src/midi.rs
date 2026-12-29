@@ -38,25 +38,25 @@ fn play(rx: Receiver<Vec<PathBuf>>, started: &AtomicU32) {
         match rx.recv_timeout(Duration::from_millis(500)) {
             Ok(new) => list = new,
             Err(RecvTimeoutError::Timeout) => {
-                let now = mci("status nora mode");
+                let now = mci("status cooplex mode");
                 if list.is_empty() || (now.is_some() && now != idle) {
                     continue;
                 }
             }
             Err(RecvTimeoutError::Disconnected) => break,
         }
-        mci("close nora");
+        mci("close cooplex");
         if !list.is_empty() {
             n += 1;
             let file = list[n % list.len()].display();
-            mci(&format!("open \"{file}\" type sequencer alias nora"));
-            idle = mci("status nora mode");
-            if mci("play nora").is_some() {
+            mci(&format!("open \"{file}\" type sequencer alias cooplex"));
+            idle = mci("status cooplex mode");
+            if mci("play cooplex").is_some() {
                 started.fetch_add(1, Ordering::Relaxed);
             }
         }
     }
-    mci("close nora");
+    mci("close cooplex");
 }
 
 /// Команда проигрывателю Windows; `None`, если она не удалась.
@@ -84,11 +84,11 @@ mod tests {
     use std::sync::Arc;
 
     /// Беззвучная мелодия на четыре секунды: доигрывает и сменяется следующей, а не дёргается с начала.
-    /// Нужна звуковая карта: `cargo test -p nora --release -- --ignored tunes`.
+    /// Нужна звуковая карта: `cargo test -p cooplex --release -- --ignored tunes`.
     #[test]
     #[ignore]
     fn tunes_follow_one_another() {
-        let dir = std::env::temp_dir().join(format!("нора midi {}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("cooplex midi {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // Длину мелодии задаёт последнее событие, поэтому в конце — ещё одна смена инструмента.
         let mut b = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x0b".to_vec();

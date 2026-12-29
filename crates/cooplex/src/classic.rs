@@ -9,7 +9,7 @@ use crate::game::Game;
 use crate::save::Save;
 use crate::view::{aim, block, hash, ping_color, plain, spr, Draw, Fx, Tex};
 use bevy::prelude::*;
-use nora_core::{Dir, Input};
+use cooplex_core::{Dir, Input};
 use std::path::{Path, PathBuf};
 use winplex::game::live::{goal, Act, Boom, Cell, Cmd, Live, LiveEvent, Motion, Player};
 use winplex::game::{Direction, GameStatus};
@@ -82,7 +82,7 @@ const EMBEDDED_MIDI: &[(&str, &[u8])] = &[
 ];
 
 pub fn folder() -> PathBuf {
-    if let Some(p) = std::env::var_os("NORA_WINPLEX") {
+    if let Some(p) = std::env::var_os("COOPLEX_WINPLEX") {
         return p.into();
     }
     let exe = std::env::current_exe().ok();
@@ -172,7 +172,7 @@ fn collections(dir: &Path) -> Vec<Collection> {
 
 /// Плейлист `WinPlex.m3u` → папка `media` → встроенные `China.mid` и `Irish.mid`.
 fn tunes(dir: &Path) -> Vec<PathBuf> {
-    if std::env::var_os("NORA_DEMO").is_some() {
+    if std::env::var_os("COOPLEX_DEMO").is_some() {
         return Vec::new();
     }
     let list = std::fs::read(dir.join("WinPlex.m3u")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();

@@ -1,9 +1,9 @@
 //! Самопроверка для разработчика: игра сама проходит по экранам и сохраняет снимки.
 //!
-//! `NORA_DEMO="menu,levels,play:21:8,map:34:12"` — сцены; `NORA_SHOTS` — папка для снимков.
+//! `COOPLEX_DEMO="menu,levels,play:21:8,map:34:12"` — сцены; `COOPLEX_SHOTS` — папка для снимков.
 //! `play:N:S` — уровень N, бот играет S секунд. `key:Escape:1` — нажать клавишу и подождать.
 //! `host:N:S` и `visit:S` — две копии игры встречаются по коду (файл code.txt в папке снимков хозяина,
-//! гостю его передают через `NORA_CODE`). Обычному игроку этот режим не виден.
+//! гостю его передают через `COOPLEX_CODE`). Обычному игроку этот режим не виден.
 
 use crate::campaign;
 use crate::classic::Pack;
@@ -13,8 +13,8 @@ use crate::save::{Save, LEVELS};
 use crate::ui::{Overlay, Screen, Ui};
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{save_to_disk, Screenshot};
-use nora_core::bot::replay_from_text;
-use nora_core::{Dir, Input};
+use cooplex_core::bot::replay_from_text;
+use cooplex_core::{Dir, Input};
 
 #[derive(Resource)]
 pub struct Demo {
@@ -29,8 +29,8 @@ pub struct Demo {
 }
 
 pub fn from_env() -> Option<Demo> {
-    let scenes = std::env::var("NORA_DEMO").ok()?.split(',').map(str::to_string).collect();
-    let dir = std::env::var("NORA_SHOTS").unwrap_or_else(|_| ".".into());
+    let scenes = std::env::var("COOPLEX_DEMO").ok()?.split(',').map(str::to_string).collect();
+    let dir = std::env::var("COOPLEX_SHOTS").unwrap_or_else(|_| ".".into());
     Some(Demo { scenes, dir, at: 0, left: 1.5, started: false, frames: 0, spent: 0.0, born: std::time::Instant::now() })
 }
 
@@ -99,7 +99,7 @@ pub fn run(
                 demo.left = num(2) as f32;
             }
             "visit" => {
-                net.join(&std::env::var("NORA_CODE").unwrap_or_default());
+                net.join(&std::env::var("COOPLEX_CODE").unwrap_or_default());
                 demo.left = num(1) as f32;
             }
             "roam" => demo.left = num(1) as f32,
@@ -108,7 +108,7 @@ pub fn run(
                 (ui.set, ui.page) = (num(1) - 1, 0);
                 ui.go(Screen::Live);
             }
-            // live:N:S — уровень WinPlex; ходы из NORA_LIVE (r, l, u, d — шаг, точка — подождать).
+            // live:N:S — уровень WinPlex; ходы из COOPLEX_LIVE (r, l, u, d — шаг, точка — подождать).
             "live" | "livemap" | "livepair" | "livehost" => {
                 if part[0] == "livehost" {
                     net.host();
@@ -119,7 +119,7 @@ pub fn run(
                     game.start_live(&c.file, 0, n, l, &net);
                     game.map = part[0] == "livemap";
                     game.pair = part[0] == "livepair";
-                    let moves = std::env::var("NORA_LIVE").unwrap_or_default();
+                    let moves = std::env::var("COOPLEX_LIVE").unwrap_or_default();
                     let auto = moves.chars().flat_map(|c| {
                         let d = match c { 'u' => Some(Dir::Up), 'd' => Some(Dir::Down), 'l' => Some(Dir::Left), 'r' => Some(Dir::Right), _ => None };
                         std::iter::repeat_n(Input::dir(d), 4)
@@ -150,7 +150,7 @@ pub fn run(
                 game.start(LevelId::Campaign(n), campaign::level(n), &net);
                 game.map = part[0] == "map";
                 game.pair = part[0] == "pair";
-                let all = std::env::var("NORA_SOLUTIONS").ok().and_then(|p| std::fs::read_to_string(p).ok());
+                let all = std::env::var("COOPLEX_SOLUTIONS").ok().and_then(|p| std::fs::read_to_string(p).ok());
                 // still:N — уровень без бота: дальше управляют сцены key.
                 let all = all.filter(|_| part[0] != "still");
                 game.autoplay = all.as_deref().and_then(|t| t.lines().nth(n)).and_then(|l| l.split_once(' '))

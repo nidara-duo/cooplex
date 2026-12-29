@@ -1,4 +1,4 @@
-//! Собирает HD-атлас WinPlex 2002 Remastered (`crates/nora/assets/winplex/`):
+//! Собирает HD-атлас WinPlex 2002 Remastered (`crates/cooplex/assets/winplex/`):
 //! - Нарезает и чистит HD-ремастеры из Nano Banana (`nb_png/`): стены, базу, RAM, железо,
 //!   зонк (8 кадров), выход `e`↔глобус (10), инфотрон (15), взрыв (8), доп. тайлы кампании, фон меню.
 //! - Дорисовывает в 4× суперсэмплированном 3D PBR SDF (в том же глянцевом стиле) колобков P1 (красный)
@@ -1179,8 +1179,8 @@ fn main() {
             r"C:\Users\Utochken\.gemini\antigravity-cli\brain\d366bd3f-e95c-4f4b-80b9-f5d5971fbd1c\scratch\nb_png".into()
         }),
     );
-    let out_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nora/assets/winplex");
-    let icon_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../nora/assets/icon.ico");
+    let out_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cooplex/assets/winplex");
+    let icon_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cooplex/assets/icon.ico");
     let preview_path = nb_dir.parent().unwrap().join("winplex_hd_preview.png");
     std::fs::create_dir_all(&out_dir).unwrap();
 

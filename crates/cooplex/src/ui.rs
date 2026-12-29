@@ -14,7 +14,7 @@ use bevy::prelude::*;
 use bevy::text::{FontSize, FontWeight};
 use bevy::ui::UiGlobalTransform;
 use bevy::window::{CursorOptions, MonitorSelection, WindowMode};
-use nora_core::{Status, TICK_HZ};
+use cooplex_core::{Status, TICK_HZ};
 use std::cell::RefCell;
 use std::cell::Cell;
 
@@ -326,7 +326,7 @@ pub fn build(
                 .spawn((Root, Node { padding: UiRect::left(px(64)), row_gap: px(9), ..full(JustifyContent::Center, AlignItems::Start) }))
                 .with_children(|p| {
                     p.spawn((
-                        Text::new(if badger { "Нора\nна двоих" } else { "WinPlex\nна двоих" }),
+                        Text::new(if badger { "Cooplex\nна двоих" } else { "WinPlex\nна двоих" }),
                         k.font(76.0, 1000),
                         LineHeightTight::get(),
                         TextColor(CREAM),
@@ -1339,7 +1339,7 @@ pub fn act(
             }
             Go::BadgerMode => {
                 save.badger_mode = !save.badger_mode;
-                window.title = if save.badger_mode { "Нора на двоих".into() } else { "WinPlex HD — на двоих".into() };
+                window.title = if save.badger_mode { "Cooplex на двоих".into() } else { "WinPlex HD — на двоих".into() };
                 ui.toast(if save.badger_mode {
                     "Пасхалка: включён режим барсука!"
                 } else {

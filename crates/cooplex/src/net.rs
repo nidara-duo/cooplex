@@ -8,12 +8,12 @@
 use bevy::prelude::*;
 use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
 use iroh::{Endpoint, EndpointId, SecretKey};
-use nora_core::Input;
+use cooplex_core::Input;
 use std::sync::{mpsc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc as tmpsc;
 
-const ALPN: &[u8] = b"nora-na-dvoih/2";
+const ALPN: &[u8] = b"cooplex-na-dvoih/2";
 const MAX_FRAME: usize = 64 * 1024;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -400,7 +400,7 @@ mod tests {
     }
 
     /// Настоящее соединение двух сторон по коду. Нужен интернет, поэтому запускается отдельно:
-    /// `cargo test -p nora -- --ignored`
+    /// `cargo test -p cooplex -- --ignored`
     #[test]
     #[ignore]
     fn two_players_meet_over_the_internet() {
