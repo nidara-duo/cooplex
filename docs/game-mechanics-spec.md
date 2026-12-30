@@ -321,7 +321,7 @@ pub struct PortEffect {
     - Объект перемещается из `(x, y)` в `(x, y + 1)`, старая клетка очищается в `Empty` (выставляется `transient_block = true`), у новой клетки снимаются `reserved`/`secondary_lock`/`cascade_slot`, `motion = Idle`.
     - **Звук приземления `Zonk`**: если упал `Zonk`, `y + 1 < height - 1`, и клетка `(x, y + 2)` НЕ `Empty` и НЕ `Murphy` → событие `StoneLanded` (звук **`"kan"`**).
     - **Реакции при приземлении на `(x, y + 2)`**:
-      - Если сам упавший объект — `FloppyOrange` и `(x, y + 2)` != `Empty` → немедленный `trigger_normal_explosion(x, y + 1)`.
+      - Если сам упавший объект — `FloppyOrange` и `(x, y + 2)` != `Empty` → взрыв `trigger_normal_explosion(x, y + 1)` **на следующем тике** (правило кинетического удара из 5.2). В тик касания дискета уже в покое, и Мёрфи успевает её столкнуть вбок: тогда `kinetic` сбрасывается и взрыва нет.
       - Если `(x, y + 2)` — `FloppyOrange` → взводится 2-тиковый фитиль (`fuse_armed = true, fuse_ticks = 20`).
       - Если `(x, y + 2)` — `FloppyYellow` или `FloppyRed`, **И упавший объект — `Infotron`** (падающий `Zonk` их **не** взрывает!) → взводится 2-тиковый фитиль (`fuse_armed = true, fuse_ticks = 20`).
       - Если `(x, y + 2)` — `SnikSnak` → немедленный `trigger_normal_explosion(x, y + 2)`.
@@ -404,7 +404,7 @@ pub struct PortEffect {
 | `FloppyRed` (`0x14`) | Разрушается **без** цепной детонации | Превращается в `Infotron` **без** цепной детонации |
 | `FloppyOrange` (`0x08`), `FloppyYellow` (`0x12`), `SnikSnak` (`0x11`) | На периферии (`!is_center`, если не забронирован) ставится `chain_normal = true` | На периферии ставится `chain_electron = true` (для `SnikSnak` при очистке транзита — `chain_normal = true`) |
 | `Electron` (`0x18`) | На периферии ставится `chain_electron = true` | На периферии ставится `chain_electron = true` |
-| `Murphy` (текущая или целевая клетка при `Move`) | Если `!eternal_life` → `kill_player()` | Если `!eternal_life` → `kill_player()` |
+| `Murphy` (стоит или толкает — текущая клетка; идёт — **только целевая**: старую он уже покинул и из-под взрыва выскакивает) | Если `!eternal_life` → `kill_player()` | Если `!eternal_life` → `kill_player()` |
 
 ### 6.3. Особые правила при взрыве движущихся объектов
 - **Защита цели диагонального скатывания**: если клетка `(x, y)` является забронированной целью `Zonk`/`Infotron`, который прямо сейчас катится в неё из `(x ± 1, y - 1)` (`motion ∈ {RollLeft, RollRight}`), эта клетка **пропускается** взрывом, чтобы не разорвать транзит.

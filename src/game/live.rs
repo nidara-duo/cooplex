@@ -148,6 +148,12 @@ impl Player {
             back_in: 0,
         }
     }
+
+    /// Где игрока достанет взрыв. Начатый шаг уже увёл его из старой клетки, поэтому
+    /// из-под взрыва можно выскочить; толкающий остаётся на месте, пока не дотолкает.
+    fn place(&self) -> (i32, i32) {
+        if self.step > 0 && self.act != Act::Push { self.to } else { (self.x, self.y) }
+    }
 }
 
 /// Нажатия одного игрока за тик.
@@ -287,6 +293,10 @@ impl Live {
             p.alive && ((p.x, p.y) == (x, y) || (p.step > 0 && p.act != Act::Push && p.to == (x, y)))
         })
     }
+    /// Кого накроет взрыв этой клетки.
+    fn caught(&self, x: i32, y: i32) -> Option<usize> {
+        (0..2).find(|i| self.players[*i].alive && self.players[*i].place() == (x, y))
+    }
     fn standing(&self, x: i32, y: i32) -> Option<usize> {
         (0..2).find(|i| {
             let p = &self.players[*i];
@@ -415,7 +425,7 @@ impl Live {
         if c.boom == Boom::Birth || (c.boom == Boom::Normal && !birth) {
             return;
         }
-        while let Some(p) = self.who(x, y) {
+        while let Some(p) = self.caught(x, y) {
             if p == 0 { self.kill_mum() } else { self.poof() }
         }
         // Гибель мамы сама взрывает всё вокруг: клетка могла уже загореться.
@@ -481,7 +491,7 @@ impl Live {
         if !p.alive {
             return;
         }
-        let at = if p.step > 0 && p.act == Act::Walk { p.to } else { (p.x, p.y) };
+        let at = p.place();
         p.alive = false;
         self.status = GameStatus::Dead;
         self.vacate(0);
@@ -589,7 +599,9 @@ impl Live {
     /// Игроку досталось: маму взрывает, гость просто пропадает.
     fn hurt(&mut self, p: usize) {
         if p == 0 {
+            // На полушаге рвёт и там, куда шёл, и там, откуда: взрыв старой клетки сам его уже не достанет.
             let (x, y) = (self.players[0].x, self.players[0].y);
+            self.kill_mum();
             self.explode(x, y, false);
         } else {
             self.poof();
@@ -777,25 +789,14 @@ impl Live {
     }
 
     fn landed(&mut self, x: i32, y: i32, t: Tile, rolled: bool) {
-        let under = self.at(x, y + 1);
-        if y + 1 >= H {
-            if t == Tile::FloppyOrange {
-                self.explode(x, y, false);
-            }
+        // Зелёная дискета рвётся не сразу, а на следующем тике (см. `orange`): до него её ещё можно столкнуть.
+        if t == Tile::FloppyOrange || y + 1 >= H {
             return;
         }
+        let under = self.at(x, y + 1);
         let hard = under.t != Tile::Empty && under.boom == Boom::None;
         if t == Tile::Zonk && hard && under.t != Tile::Murphy {
             self.events.push(LiveEvent::Landed { x, y });
-        }
-        if t == Tile::FloppyOrange {
-            if hard {
-                self.explode(x, y, false);
-                if under.t == Tile::Electron {
-                    self.explode(x, y + 1, true);
-                }
-            }
-            return;
         }
         match under.t {
             Tile::FloppyOrange if rolled => self.explode(x, y + 1, false),
@@ -1264,7 +1265,8 @@ mod tests {
         Cmd { dir, act: false }
     }
 
-    /// Поле из картинки: `#` стена, `O` камень, `*` инфотрон, `.` земля, `@` мама, `E` выход, `S` враг.
+    /// Поле из картинки: `#` стена, `O` камень, `*` инфотрон, `.` земля, `@` мама, `E` выход, `S` враг,
+    /// `r` красная дискета, `G` зелёная.
     fn field(rows: &[&str]) -> Live {
         let mut rec = [Tile::Wall.to_u8(); LEVEL_BYTE_SIZE];
         rec[1440..].fill(0);
@@ -1279,6 +1281,7 @@ mod tests {
                     'E' => Tile::Exit,
                     'S' => Tile::SnikSnak,
                     'r' => Tile::FloppyRed,
+                    'G' => Tile::FloppyOrange,
                     '>' => Tile::PortRight,
                     _ => Tile::Wall,
                 }
@@ -1372,6 +1375,83 @@ mod tests {
         wait(&mut w, 10);
         assert_eq!(w.status, GameStatus::Dead);
         assert!(w.at(1, 3).boom == Boom::Normal);
+    }
+
+    /// Мама идёт по `path` без остановок. Возвращает мир и тик, на котором рвануло.
+    fn run(rows: &[&str], path: &[Direction]) -> (Live, Option<u32>) {
+        let mut w = field(rows);
+        let mut boom = None;
+        for d in path {
+            for _ in 0..4 {
+                w.step(go(*d), None);
+                if boom.is_none() && w.events.iter().any(|e| matches!(e, LiveEvent::Blast { .. })) {
+                    boom = Some(w.tick);
+                }
+            }
+        }
+        (w, boom)
+    }
+
+    #[test]
+    fn murphy_slips_away_diagonally_from_a_green_disk() {
+        use Direction::{Right, Up};
+        let (w, boom) = run(&["#####", "#...#", "#.G.#", "#@..#", "#####"], &[Right, Right, Up, Up]);
+        // Рвануло, когда последний шаг уже начат: горит покинутая клетка, а мама — в новой.
+        assert_eq!(boom, Some(15));
+        assert!(w.at(2, 3).boom == Boom::Normal && w.at(3, 2).boom == Boom::Normal);
+        assert_eq!((w.status, w.players[0].x, w.players[0].y), (GameStatus::Playing, 3, 1));
+        // Кто остался в соседней клетке, того накрывает.
+        let mut w = run(&["#####", "#...#", "#.G.#", "#@..#", "#####"], &[Right, Right, Up]).0;
+        wait(&mut w, 6);
+        assert_eq!(w.status, GameStatus::Dead);
+    }
+
+    #[test]
+    fn a_green_disk_can_be_pushed_right_after_landing() {
+        let rows = ["#####", "#.G.#", "#  @#", "#####"];
+        let mut w = field(&rows);
+        wait(&mut w, 3);
+        assert_eq!(w.at(2, 1).motion, Motion::Move);
+        // Стрелка зажата, пока дискета падает: коснулась пола — и тут же поехала.
+        for _ in 0..11 {
+            w.step(go(Direction::Left), None);
+        }
+        assert_eq!((w.at(1, 2).t, w.players[0].x), (Tile::FloppyOrange, 2));
+        wait(&mut w, 40);
+        assert_eq!((w.status, w.at(1, 2).t), (GameStatus::Playing, Tile::FloppyOrange));
+        // Никто не толкнул — взрыв через тик после касания.
+        let mut w = field(&rows);
+        wait(&mut w, 6);
+        assert_eq!((w.status, w.at(2, 2).motion), (GameStatus::Playing, Motion::Idle));
+        wait(&mut w, 1);
+        assert_eq!(w.status, GameStatus::Dead);
+    }
+
+    #[test]
+    fn murphy_slips_away_diagonally_when_a_stone_hits_an_enemy() {
+        use Direction::{Right, Up};
+        let (w, boom) = run(&["#####", "#.O.#", "#.@.#", "#. .#", "#.S.#", "#####"], &[Right, Up]);
+        assert_eq!(boom, Some(8));
+        assert!(w.at(2, 3).boom == Boom::Normal && w.at(3, 2).boom == Boom::Normal);
+        assert_eq!((w.status, w.players[0].x, w.players[0].y), (GameStatus::Playing, 3, 1));
+    }
+
+    #[test]
+    fn stepping_into_a_blast_is_still_deadly() {
+        use Direction::Right;
+        // Дискета падает рядом, а мама шагает навстречу: взрыв накрывает клетку, в которую она идёт.
+        let mut w = field(&["######", "#.G .#", "#.  @#", "#.####", "######"]);
+        wait(&mut w, 5);
+        for _ in 0..3 {
+            w.step(go(Direction::Left), None);
+        }
+        assert_eq!(w.status, GameStatus::Dead);
+        // Искрящий баг ловит на полушаге даже через край поля.
+        let mut w = field(&["#####", "#@..#", "#####"]);
+        w.step(go(Right), None);
+        *w.m(2, 1) = Cell { anim: 28_000, reserved: true, ..Cell::new(Tile::Bug) };
+        w.step(go(Right), None);
+        assert_eq!(w.status, GameStatus::Dead);
     }
 
     #[test]

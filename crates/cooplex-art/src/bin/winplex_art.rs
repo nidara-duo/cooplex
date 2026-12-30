@@ -1336,22 +1336,22 @@ fn main() {
         ];
         let walk_r: Vec<Img> = [0.12, 0.58, 1.0, 0.45]
             .into_iter()
-            .map(|m| render_kolobok(TILE, KolobokPose { yaw: -0.24, eye_dx: 0.65, mouth: m, ..base }))
+            .map(|m| render_kolobok(TILE, KolobokPose { yaw: 0.24, eye_dx: 0.65, mouth: m, ..base }))
             .collect();
         let walk_l: Vec<Img> = [0.12, 0.58, 1.0, 0.45]
             .into_iter()
-            .map(|m| render_kolobok(TILE, KolobokPose { yaw: 0.24, eye_dx: -0.65, mouth: m, ..base }))
+            .map(|m| render_kolobok(TILE, KolobokPose { yaw: -0.24, eye_dx: -0.65, mouth: m, ..base }))
             .collect();
         let walk_u: Vec<Img> = [0.12, 0.58, 1.0, 0.45]
             .into_iter()
-            .map(|m| render_kolobok(TILE, KolobokPose { pitch: -0.14, eye_dy: 0.72, mouth: m, ..base }))
+            .map(|m| render_kolobok(TILE, KolobokPose { pitch: 0.14, eye_dy: 0.72, mouth: m, ..base }))
             .collect();
         let walk_d: Vec<Img> = [0.12, 0.58, 1.0, 0.45]
             .into_iter()
-            .map(|m| render_kolobok(TILE, KolobokPose { pitch: 0.14, eye_dy: -0.72, mouth: m, ..base }))
+            .map(|m| render_kolobok(TILE, KolobokPose { pitch: -0.14, eye_dy: -0.72, mouth: m, ..base }))
             .collect();
-        let push_r = vec![render_kolobok(TILE, KolobokPose { yaw: -0.32, eye_dx: 0.75, squint: 1.0, mouth: 0.32, ..base })];
-        let push_l = vec![render_kolobok(TILE, KolobokPose { yaw: 0.32, eye_dx: -0.75, squint: 1.0, mouth: 0.32, ..base })];
+        let push_r = vec![render_kolobok(TILE, KolobokPose { yaw: 0.32, eye_dx: 0.75, squint: 1.0, mouth: 0.32, ..base })];
+        let push_l = vec![render_kolobok(TILE, KolobokPose { yaw: -0.32, eye_dx: -0.75, squint: 1.0, mouth: 0.32, ..base })];
         let sleep = vec![
             render_kolobok(TILE, KolobokPose { blink: 0.35, yawn: 0.55, ..base }),
             render_kolobok(TILE, KolobokPose { blink: 0.52, yawn: 1.0, ..base }),
