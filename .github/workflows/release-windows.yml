@@ -58,8 +58,11 @@ jobs:
 
       - name: Configure release profile
         id: profile
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PROFILE: ${{ inputs.profile }}
         run: |
-          $selected = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.profile }}' } else { 'default' }
+          $selected = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_PROFILE } else { 'default' }
           switch ($selected) {
             'slim' {
               'CARGO_PROFILE_RELEASE_OPT_LEVEL=s' | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -87,7 +90,12 @@ jobs:
       - name: Build cooplex (Windows x64)
         run: cargo build --release --locked --target $env:TARGET -p cooplex
 
+      - name: Test cooplex (Windows x64)
+        run: cargo test --release --locked --target $env:TARGET
+
       - name: Package zip
+        env:
+          SELECTED_PROFILE: ${{ steps.profile.outputs.selected }}
         run: |
           $ErrorActionPreference = 'Stop'
           $exe = Join-Path $PWD "target\$env:TARGET\release\cooplex.exe"
@@ -103,24 +111,31 @@ jobs:
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path $dir -DestinationPath $zip -Force
 
+          $hash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaFile = Join-Path $out "$($env:ZIP_NAME).sha256"
+          [System.IO.File]::WriteAllText($shaFile, "$hash  $($env:ZIP_NAME)`n")
+
           $exeLen = (Get-Item $exe).Length
           $zipLen = (Get-Item $zip).Length
           $exeMb = '{0:N2}' -f ($exeLen / 1MB)
           $zipMb = '{0:N2}' -f ($zipLen / 1MB)
-          $profile = '${{ steps.profile.outputs.selected }}'
+          $selectedProfile = $env:SELECTED_PROFILE
           @(
             '### Windows x64 build summary'
             ''
-            "- **Profile:** ``$profile``"
+            "- **Profile:** ``$selectedProfile``"
             "- **cooplex.exe:** $exeMb MiB ($exeLen bytes)"
             "- **$($env:ZIP_NAME):** $zipMb MiB ($zipLen bytes)"
+            "- **SHA-256:** ``$hash``"
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: cooplex-windows-x64-${{ steps.profile.outputs.selected }}
-          path: dist/${{ env.ZIP_NAME }}
+          path: |
+            dist/${{ env.ZIP_NAME }}
+            dist/${{ env.ZIP_NAME }}.sha256
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -128,8 +143,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Cooplex ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }} (Windows x64)
           draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
           prerelease: ${{ (github.event_name == 'workflow_dispatch' && inputs.prerelease) || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')) }}
           generate_release_notes: true
-          files: dist/${{ env.ZIP_NAME }}
+          files: |
+            dist/${{ env.ZIP_NAME }}
+            dist/${{ env.ZIP_NAME }}.sha256
