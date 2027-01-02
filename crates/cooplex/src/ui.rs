@@ -15,14 +15,13 @@ use bevy::text::{FontSize, FontWeight};
 use bevy::ui::UiGlobalTransform;
 use bevy::window::{CursorOptions, MonitorSelection, WindowMode};
 use cooplex_core::{Status, TICK_HZ};
-use std::cell::RefCell;
 use std::cell::Cell;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     Menu,
     Levels,
-    /// Наборы и уровни из своей копии WinPlex.
+    /// Классические наборы и уровни.
     Live,
     Coop,
     Custom,
@@ -65,7 +64,6 @@ pub enum Go {
     Music(i32),
     Sound(i32),
     Fullscreen,
-    BadgerMode,
     Door,
     CopyCode,
     PasteCode,
@@ -81,7 +79,7 @@ pub struct Ui {
     dirty: bool,
     focus: usize,
     pub chapter: usize,
-    /// Открытый набор WinPlex и страница его уровней.
+    /// Открытый классический набор и страница его уровней.
     pub set: usize,
     pub page: usize,
     toast: Option<(String, f32)>,
@@ -128,10 +126,10 @@ impl Ui {
     }
 }
 
-/// Уровней WinPlex на одной странице.
+/// Уровней в классическом списке на одной странице.
 const PAGE: usize = 24;
 
-/// С какого уровня WinPlex продолжить: где остановились, а если он уже пройден — следующий непройденный.
+/// С какого классического уровня продолжить: где остановились, а если он уже пройден — следующий непройденный.
 fn live_next(pack: &Pack, save: &Save) -> Option<(usize, usize)> {
     let (set, n) = match &save.live_at {
         Some((f, n)) => (pack.collections.iter().position(|c| c.file == *f).unwrap_or(0), *n),
@@ -210,12 +208,12 @@ impl Kit<'_> {
     }
     fn icon(&self, p: &mut Kids, id: usize, size: f32) {
         p.spawn((
-            ImageNode::new(self.art.atlas.clone()).with_rect(Art::rect(id)),
+            ImageNode::new(self.art.fx.clone()).with_rect(Art::rect(id)),
             Node { width: px(size), height: px(size), flex_shrink: 0.0, ..default() },
         ));
     }
-    fn wp_icon(&self, p: &mut Kids, name: &str, size: f32) {
-        if let Some((image, rect)) = self.art.winplex.icon(name) {
+    fn classic_icon(&self, p: &mut Kids, name: &str, size: f32) {
+        if let Some((image, rect)) = self.art.classic.icon(name) {
             p.spawn((
                 ImageNode::new(image).with_rect(rect),
                 Node { width: px(size), height: px(size), flex_shrink: 0.0, ..default() },
@@ -317,16 +315,15 @@ pub fn build(
     let center = full(JustifyContent::Center, AlignItems::Center);
     match ui.screen {
         Screen::Menu => {
-            let badger = save.badger_mode;
             let orange = Color::srgb(0.86, 0.42, 0.1);
             let teal = Color::srgb(0.12, 0.52, 0.55);
             let blue = Color::srgba(0.14, 0.22, 0.36, 0.94);
-            let accent = if badger { orange } else { Color::srgb(0.10, 0.58, 0.34) };
+            let accent = Color::srgb(0.10, 0.58, 0.34);
             commands
                 .spawn((Root, Node { padding: UiRect::left(px(64)), row_gap: px(9), ..full(JustifyContent::Center, AlignItems::Start) }))
                 .with_children(|p| {
                     p.spawn((
-                        Text::new("Cooplex\nна двоих"),
+                        Text::new("Cooplex"),
                         k.font(76.0, 1000),
                         LineHeightTight::get(),
                         TextColor(CREAM),
@@ -335,30 +332,17 @@ pub fn build(
                     ));
                     let own = !pack.collections.is_empty();
                     if own {
-                        k.fancy(p, "Продолжить WinPlex", Go::LiveContinue, 330.0, if badger { orange } else { accent });
+                        k.fancy(p, "Продолжить", Go::LiveContinue, 330.0, accent);
                     }
-                    k.fancy(p, if own { "Уровни WinPlex" } else { "WinPlex" }, Go::To(Screen::Live), 330.0, blue);
+                    k.fancy(p, "Классические уровни", Go::To(Screen::Live), 330.0, blue);
                     let done = save.done();
-                    let play = if done == 0 {
-                        "Играть".into()
-                    } else if done == LEVELS {
-                        "Играть ещё".into()
-                    } else {
-                        format!("Продолжить  ·  {done} из {LEVELS}")
-                    };
-                    let campaign_label = if badger {
-                        format!("Барсуки:  {}", play.to_lowercase())
-                    } else if done == 0 {
-                        format!("Новые уровни  ·  0 из {LEVELS}")
-                    } else {
-                        format!("Новые уровни  ·  {done} из {LEVELS}")
-                    };
+                    let campaign_label = format!("Кампания  ·  {done} из {LEVELS}");
                     k.fancy(p, &campaign_label, Go::Continue, 330.0, if own { blue } else { orange });
                     k.row(p, 10.0, |p| {
-                        k.fancy(p, if badger { "Все уровни" } else { "Все 50 уровней" }, Go::To(Screen::Levels), 160.0, blue);
+                        k.fancy(p, "Все 50 уровней", Go::To(Screen::Levels), 160.0, blue);
                         k.fancy(p, if save.daily_day == save::today() { "День пройден" } else { "Уровень дня" }, Go::Daily, 160.0, blue);
                     });
-                    k.fancy(p, "Играть вдвоём", Go::To(Screen::Coop), 330.0, teal);
+                    k.fancy(p, "Кооператив", Go::To(Screen::Coop), 330.0, teal);
                     k.row(p, 10.0, |p| {
                         k.fancy(p, "Свои уровни", Go::To(Screen::Custom), 160.0, blue);
                         k.fancy(p, "Письмо", Go::To(Screen::Letter), 160.0, blue);
@@ -372,62 +356,17 @@ pub fn build(
                         k.text(p, net.status.clone(), 18.0, MUTED);
                     }
                 });
-            // Пасхалка «Режим барсука» — аккуратная кнопка в правом нижнем углу меню.
-            let n = k.n.get();
-            k.n.set(n + 1);
-            let pill_color = Color::srgba(0.06, 0.09, 0.17, 0.78);
-            commands
-                .spawn((
-                    Root,
-                    Node {
-                        position_type: PositionType::Absolute,
-                        right: px(22),
-                        bottom: px(18),
-                        height: px(44),
-                        padding: UiRect::axes(px(14), px(4)),
-                        column_gap: px(8),
-                        align_items: AlignItems::Center,
-                        border: UiRect::all(px(2)),
-                        border_radius: BorderRadius::all(px(22)),
-                        ..default()
-                    },
-                    BackgroundColor(pill_color),
-                    BorderColor::all(Color::NONE),
-                    Skin(pill_color),
-                    Order(n),
-                    Hovered::default(),
-                    Go::BadgerMode,
-                ))
-                .with_children(|p| {
-                    if badger {
-                        k.wp_icon(p, "p1_idle", 28.0);
-                    } else {
-                        p.spawn((
-                            ImageNode::new(art.atlas.clone()).with_rect(Art::rect(art.ids.mum)),
-                            Node { width: px(32), height: px(32), flex_shrink: 0.0, ..default() },
-                            Pickable::IGNORE,
-                        ));
-                    }
-                    p.spawn((
-                        Text::new(if badger { "Вернуть WinPlex" } else { "Режим барсука" }),
-                        k.font(17.0, 800),
-                        TextColor(MUTED),
-                        TextLayout::no_wrap(),
-                        Pickable::IGNORE,
-                    ));
-                });
         }
         Screen::Levels => {
-            let badger = save.badger_mode;
             commands.spawn((Root, center)).with_children(|p| {
                 p.spawn(panel(1120.0)).with_children(|p| {
                     k.row(p, 8.0, |p| {
                         for (i, c) in CHAPTERS.iter().enumerate() {
                             let color = if i == ui.chapter { Color::srgb(0.86, 0.42, 0.1) } else { Color::srgba(0.15, 0.2, 0.38, 0.94) };
-                            k.fancy(p, if badger { c.name } else { c.wp_name }, Go::Chapter(i), 205.0, color);
+                            k.fancy(p, c.name, Go::Chapter(i), 205.0, color);
                         }
                     });
-                    k.text(p, if badger { CHAPTERS[ui.chapter].about } else { CHAPTERS[ui.chapter].wp_about }, 22.0, MUTED);
+                    k.text(p, CHAPTERS[ui.chapter].about, 22.0, MUTED);
                     for r in 0..2 {
                         k.row(p, 14.0, |p| {
                             for i in 0..5 {
@@ -437,11 +376,7 @@ pub fn build(
                     }
                     k.text(
                         p,
-                        if badger {
-                            "Звёзды: уровень пройден, собраны все мандарины, найден подарок"
-                        } else {
-                            "Звёзды: уровень пройден, собраны все инфотроны, найден золотой бонус"
-                        },
+                        "Звёзды: уровень пройден, собраны все инфотроны, найден золотой бонус",
                         18.0,
                         MUTED,
                     );
@@ -453,8 +388,8 @@ pub fn build(
             commands.spawn((Root, center)).with_children(|p| {
                 p.spawn(panel(1120.0)).with_children(|p| {
                     let Some(c) = pack.collections.get(ui.set) else {
-                        k.title(p, "WinPlex");
-                        k.text(p, "Уровни, картинки и звуки игра берёт из вашей копии WinPlex.\nНажмите кнопку ниже: откроется папка. Положите в неё файлы WinPlex\n(папки Levels, media, Wav и программу) и запустите игру заново.", 22.0, MUTED);
+                        k.title(p, "Классические уровни");
+                        k.text(p, "Уровни, картинки и звуки игра берёт из папки Classic.\nНажмите кнопку ниже: откроется папка. Положите в неё файлы\n(папки Levels, media, Wav) и запустите игру заново.", 22.0, MUTED);
                         k.row(p, 12.0, |p| {
                             k.button(p, "Открыть папку", Go::LiveFolder, 260.0);
                             k.button(p, "Назад", Go::To(Screen::Menu), 200.0);
@@ -497,13 +432,12 @@ pub fn build(
             });
         }
         Screen::Coop => {
-            let badger = save.badger_mode;
             commands.spawn((Root, center)).with_children(|p| {
                 p.spawn(panel(1080.0)).with_children(|p| {
-                    k.title(p, "Играть вдвоём");
+                    k.title(p, "Кооператив");
                     p.spawn(Node { column_gap: px(20), align_items: AlignItems::Stretch, ..default() }).with_children(|p| {
                         p.spawn(half()).with_children(|p| {
-                            if badger { k.icon(p, art.ids.mum, 110.0); } else { k.wp_icon(p, "p1_idle", 96.0); }
+                            k.classic_icon(p, "p1_idle", 96.0);
                             k.text(p, "Позвать гостя к себе", 26.0, CREAM);
                             let open = net.role == Role::Host;
                             k.fancy(p, if open { "Закрыть дверь" } else { "Открыть дверь гостю" }, Go::Door, 380.0,
@@ -512,7 +446,7 @@ pub fn build(
                             k.text(p, "Код отправьте гостю один раз — он не меняется.\nИграйте как обычно: гость появится прямо\nна уровне. Дверь запомнится и в следующий\nраз откроется сама.", 18.0, MUTED);
                         });
                         p.spawn(half()).with_children(|p| {
-                            if badger { k.icon(p, art.ids.son, 110.0); } else { k.wp_icon(p, "p2_idle", 96.0); }
+                            k.classic_icon(p, "p2_idle", 96.0);
                             k.text(p, "Пойти в гости", 26.0, CREAM);
                             k.fancy(p, "Постучаться", Go::Visit, 380.0, Color::srgb(0.12, 0.52, 0.55));
                             k.button(p, "Вставить код из буфера", Go::PasteCode, 380.0);
@@ -565,18 +499,11 @@ pub fn build(
                     line("Музыка", format!("{}%", save.music), Go::Music);
                     line("Звуки", format!("{}%", save.sound), Go::Sound);
                     k.button(p, if save.fullscreen { "Во весь экран: да" } else { "Во весь экран: нет" }, Go::Fullscreen, 460.0);
-                    k.button(
-                        p,
-                        if save.badger_mode { "Стиль: Режим барсука (пасхалка)" } else { "Стиль: Классический WinPlex HD" },
-                        Go::BadgerMode,
-                        460.0,
-                    );
                     k.button(p, "Назад", Go::To(Screen::Menu), 240.0);
                 });
             });
         }
         Screen::Help => {
-            let badger = save.badger_mode;
             commands.spawn((Root, center)).with_children(|p| {
                 p.spawn(panel(1180.0)).with_children(|p| {
                     k.title(p, "Как играть");
@@ -584,9 +511,9 @@ pub fn build(
                         let column = || Node { flex_direction: FlexDirection::Column, row_gap: px(7), width: px(540), ..default() };
                         p.spawn(column()).with_children(|p| {
                             for (key, what) in [
-                                ("Стрелки", if badger { "ходить и копать" } else { "ходить и есть зелёнку" }),
+                                ("Стрелки", "ходить и есть зелёнку"),
                                 ("Пробел + стрелка", "взять / съесть клетку, не сходя с места"),
-                                (if badger { "X" } else { "Пробел / X" }, if badger { "поджечь хлопушку перед собой" } else { "заложить красную дискету (подержать Пробел в WinPlex)" }),
+                                ("Пробел / X", "заложить красную дискету (в классике — подержать Пробел)"),
                                 ("Tab", "карта уровня (игра не останавливается)"),
                                 ("Backspace", "отмотать на 3 секунды назад"),
                                 ("R", "начать уровень заново"),
@@ -604,43 +531,22 @@ pub fn build(
                             }
                         });
                         p.spawn(column()).with_children(|p| {
-                            if badger {
-                                let i = &art.ids;
-                                for (id, what) in [
-                                    (i.mandarin, "Собери, сколько просят, — дверь откроется"),
-                                    (i.rock, "Падает и катится. Толкается вбок"),
-                                    (i.ice, "Скользкий: с него всё съезжает"),
-                                    (i.log, "Бревно: берёт только хлопушка"),
-                                    (i.thorn, "Колючка: не трогать! Боится валунов"),
-                                    (i.spark, "Огонёк: под валуном станет мандаринами"),
-                                    (i.balloon, "Шарик: летит вверх, можно толкать"),
-                                    (i.hole, "Лаз: выведет к лазу того же цвета"),
-                                    (i.plate, "Плита: держит решётку открытой"),
-                                    (i.gift, "Подарок: найди — и он ляжет под ёлку"),
-                                ] {
-                                    k.row(p, 12.0, |p| {
-                                        k.icon(p, id, 42.0);
-                                        k.text(p, what, 19.0, CREAM);
-                                    });
-                                }
-                            } else {
-                                for (name, what) in [
-                                    ("pom6", "Инфотрон: собери нужное число — откроется выход"),
-                                    ("pom4", "Шар (Зонк): падает и скатывается, толкается вбок"),
-                                    ("pom5", "База (зелёнка): проедается колобком"),
-                                    ("pom3", "Выход: засветится глобусом, когда инфотроны собраны"),
-                                    ("pomy", "Красная дискета: взрывает всё вокруг 3×3"),
-                                    ("poma", "Сник-Снак: опасный враг! Боится падающих шаров"),
-                                    ("pomj", "Электрон: при взрыве даёт 9 инфотронов"),
-                                    ("pomg", "Порты: пропускают только в сторону синей стрелки"),
-                                    ("pom7", "Микросхема RAM: скользкая опора, шары съезжают"),
-                                    ("pomh", "Жёлтый блок / двери: ломается взрывом или ключом"),
-                                ] {
-                                    k.row(p, 12.0, |p| {
-                                        k.wp_icon(p, name, 40.0);
-                                        k.text(p, what, 19.0, CREAM);
-                                    });
-                                }
+                            for (name, what) in [
+                                ("pom6", "Инфотрон: собери нужное число — откроется выход"),
+                                ("pom4", "Шар (Зонк): падает и скатывается, толкается вбок"),
+                                ("pom5", "База (зелёнка): проедается колобком"),
+                                ("pom3", "Выход: засветится глобусом, когда инфотроны собраны"),
+                                ("pomy", "Красная дискета: взрывает всё вокруг 3×3"),
+                                ("poma", "Сник-Снак: опасный враг! Боится падающих шаров"),
+                                ("pomj", "Электрон: при взрыве даёт 9 инфотронов"),
+                                ("pomg", "Порты: пропускают только в сторону синей стрелки"),
+                                ("pom7", "Микросхема RAM: скользкая опора, шары съезжают"),
+                                ("pomh", "Жёлтый блок / двери: ломается взрывом или ключом"),
+                            ] {
+                                k.row(p, 12.0, |p| {
+                                    k.classic_icon(p, name, 40.0);
+                                    k.text(p, what, 19.0, CREAM);
+                                });
                             }
                         });
                     });
@@ -649,7 +555,6 @@ pub fn build(
             });
         }
         Screen::Letter => {
-            let badger = save.badger_mode;
             commands.spawn((Root, center)).with_children(|p| {
                 p.spawn((
                     Node {
@@ -671,31 +576,24 @@ pub fn build(
                         TextColor(Color::srgb(0.25, 0.17, 0.2)),
                     ));
                     k.row(p, 16.0, |p| {
-                        if badger {
-                            for id in [art.ids.mum, art.ids.heart, art.ids.son] {
-                                k.icon(p, id, if id == art.ids.heart { 60.0 } else { 100.0 });
-                            }
-                        } else {
-                            k.wp_icon(p, "p1_idle", 84.0);
-                            k.icon(p, art.ids.heart, 56.0);
-                            k.wp_icon(p, "p2_idle", 84.0);
-                        }
+                        k.classic_icon(p, "p1_idle", 84.0);
+                        k.icon(p, art.ids.heart, 56.0);
+                        k.classic_icon(p, "p2_idle", 84.0);
                     });
                     k.fancy(p, "Играть!", Go::To(Screen::Menu), 240.0, Color::srgb(0.86, 0.42, 0.1));
                 });
             });
         }
-        Screen::Game => hud(&mut commands, k, &game, &save),
+        Screen::Game => hud(&mut commands, k, &game),
     }
 
     if ui.screen == Screen::Game && ui.overlay != Overlay::None {
-        let badger = save.badger_mode;
         commands
             .spawn((Root, GlobalZIndex(10), full(JustifyContent::Center, AlignItems::Center), BackgroundColor(Color::srgba(0.02, 0.03, 0.08, 0.45))))
             .with_children(|p| {
                 p.spawn(panel(560.0)).with_children(|p| match ui.overlay {
                     Overlay::Pause => {
-                        k.title(p, if game.is_guest() { "В гостях" } else if badger { "Передышка" } else { "Пауза" });
+                        k.title(p, if game.is_guest() { "В гостях" } else { "Пауза" });
                         k.fancy(p, "Играть дальше", Go::Resume, 400.0, Color::srgb(0.86, 0.42, 0.1));
                         if game.is_guest() {
                             k.button(p, "Уйти домой", Go::Leave, 400.0);
@@ -706,24 +604,15 @@ pub fn build(
                         }
                     }
                     Overlay::Lost => {
-                        k.title(p, if badger { "Ой, макушка!" } else { "Неудача!" });
-                        k.text(
-                            p,
-                            if badger && game.live.is_none() {
-                                "Ничего страшного, барсуки крепкие."
-                            } else {
-                                "Ничего страшного, попробуем ещё раз."
-                            },
-                            22.0,
-                            MUTED,
-                        );
+                        k.title(p, "Неудача!");
+                        k.text(p, "Ничего страшного, попробуем ещё раз.", 22.0, MUTED);
                         k.fancy(p, "Отмотать на 3 секунды", Go::Rewind, 400.0, Color::srgb(0.86, 0.42, 0.1));
                         k.button(p, "Начать заново", Go::Restart, 400.0);
                         k.button(p, "К уровням", Go::Leave, 400.0);
                     }
                     _ => {
                         let r = game.reward.as_ref();
-                        k.title(p, if badger { "Дома!" } else { "Уровень пройден!" });
+                        k.title(p, "Уровень пройден!");
                         let live = matches!(game.id, LevelId::Live(..));
                         k.row(p, 6.0, |p| {
                             for bit in if live { &[DONE][..] } else { &[DONE, ALL, GIFT] } {
@@ -737,11 +626,9 @@ pub fn build(
                             let miss = if live {
                                 "Отлично сыграно!"
                             } else if r.stars & GIFT == 0 {
-                                if badger { "Где-то на уровне остался подарок" } else { "Где-то на уровне остался золотой бонус" }
+                                "Где-то на уровне остался золотой бонус"
                             } else if r.stars & ALL == 0 {
-                                if badger { "Ещё одна звезда — за все мандарины" } else { "Ещё одна звезда — за все инфотроны" }
-                            } else if badger {
-                                "Собрано всё до последнего мандарина!"
+                                "Ещё одна звезда — за все инфотроны"
                             } else {
                                 "Собрано всё до последнего инфотрона!"
                             };
@@ -822,7 +709,7 @@ fn card(k: &Kit, p: &mut Kids, n: usize, save: &Save) {
         let c = if open { CREAM } else { Color::srgb(0.4, 0.45, 0.6) };
         p.spawn((Text::new(format!("{}", n + 1)), k.font(34.0, 900), TextColor(c), Pickable::IGNORE));
         p.spawn((
-            Text::new(campaign::adapt_text(&campaign::level(n).name, save.badger_mode)),
+            Text::new(campaign::adapt_text(&campaign::level(n).name)),
             k.font(17.0, 700),
             TextColor(c),
             TextLayout::justify(Justify::Center),
@@ -832,7 +719,7 @@ fn card(k: &Kit, p: &mut Kids, n: usize, save: &Save) {
             for bit in [DONE, ALL, GIFT] {
                 let id = if save.stars[n] & bit != 0 { k.art.ids.star } else { k.art.ids.staroff };
                 p.spawn((
-                    ImageNode::new(k.art.atlas.clone()).with_rect(Art::rect(id)),
+                    ImageNode::new(k.art.fx.clone()).with_rect(Art::rect(id)),
                     Node { width: px(32), height: px(32), ..default() },
                     Pickable::IGNORE,
                 ));
@@ -855,23 +742,14 @@ pub enum Hud {
     Hint,
 }
 
-fn hud(commands: &mut Commands, k: &Kit, game: &Game, save: &Save) {
-    let ids = &k.art.ids;
-    let wp = &k.art.winplex;
-    let badger = save.badger_mode;
-    let own = RefCell::new(None);
-    let chip = |p: &mut Kids, id: usize, h: Hud| {
+fn hud(commands: &mut Commands, k: &Kit, game: &Game) {
+    let chip = |p: &mut Kids, name: &str, h: Hud| {
         p.spawn((
             h,
             Node { align_items: AlignItems::Center, column_gap: px(6), ..default() },
         ))
         .with_children(|p| {
-            match own.take() {
-                Some((image, rect)) => {
-                    p.spawn((ImageNode::new(image).with_rect(rect), Node { width: px(38), height: px(38), flex_shrink: 0.0, ..default() }));
-                }
-                None => k.icon(p, id, 46.0),
-            }
+            k.classic_icon(p, name, 38.0);
             p.spawn((h, Text::new(""), k.font(26.0, 900), TextColor(CREAM)));
         });
     };
@@ -894,17 +772,11 @@ fn hud(commands: &mut Commands, k: &Kit, game: &Game, save: &Save) {
             BackgroundColor(PANEL),
         ))
         .with_children(|p| {
-            let pick = |name: &str| (!badger).then(|| wp.icon(name)).flatten();
-            own.replace(pick("pom6"));
-            chip(p, ids.mandarin, Hud::Mandarins);
-            own.replace(pick("gift"));
-            chip(p, ids.gift, Hud::Gift);
-            own.replace(pick("pomy"));
-            chip(p, ids.cracker, Hud::Crackers);
-            own.replace(pick("key0"));
-            chip(p, ids.key, Hud::Red);
-            own.replace(pick("key1"));
-            chip(p, ids.key + 2, Hud::Blue);
+            chip(p, "pom6", Hud::Mandarins);
+            chip(p, "gift", Hud::Gift);
+            chip(p, "pomy", Hud::Crackers);
+            chip(p, "key0", Hud::Red);
+            chip(p, "key1", Hud::Blue);
             p.spawn(Node { flex_grow: 1.0, ..default() });
             p.spawn((Hud::Name, Text::new(game.name.clone()), k.font(22.0, 800), TextColor(MUTED)));
             p.spawn((Hud::Time, Text::new("0:00"), k.font(24.0, 900), TextColor(CREAM)));
@@ -937,7 +809,6 @@ fn hud(commands: &mut Commands, k: &Kit, game: &Game, save: &Save) {
 pub fn update_hud(
     game: Res<Game>,
     ui: Res<Ui>,
-    save: Res<Save>,
     mut texts: Query<(&Hud, &mut Text, &mut TextColor)>,
     mut boxes: Query<(&Hud, &mut Node), Without<Text>>,
 ) {
@@ -947,7 +818,7 @@ pub fn update_hud(
     let hint = match (&game.world, &game.level) {
         _ if game.lobby => "Мама сейчас выбирает уровень — подождём…".to_string(),
         _ if game.host_paused && game.is_guest() => "Мама поставила паузу".to_string(),
-        (Some(w), Some(l)) if w.status == Status::Playing && game.hint_time < HINT_SECS => campaign::adapt_text(&l.hint, save.badger_mode),
+        (Some(w), Some(l)) if w.status == Status::Playing && game.hint_time < HINT_SECS => campaign::adapt_text(&l.hint),
         _ => String::new(),
     };
     let Some(w) = game.score() else {
@@ -981,7 +852,7 @@ pub fn update_hud(
             Hud::Blue => w.keys[1].to_string(),
             Hud::Gift => String::new(),
             Hud::Time => clock(game.reward.as_ref().map_or(w.ticks, |r| r.ticks)),
-            Hud::Name => if game.live.is_some() { game.name.clone() } else { campaign::adapt_text(&game.name, save.badger_mode) },
+            Hud::Name => if game.live.is_some() { game.name.clone() } else { campaign::adapt_text(&game.name) },
             Hud::Hint => hint.clone(),
         };
         if t.0 != s {
@@ -1219,17 +1090,13 @@ pub fn act(
             Go::LiveContinue => {
                 if let Some((set, n)) = live_next(&pack, &save) {
                     live_start(&mut game, &mut ui, &mut save, &net, &pack, set, n);
-                    if !save.badger_mode {
-                        sounds.named("scenemov", Snd::Click, 0.9);
-                    }
+                    sounds.named("scenemov", Snd::Click, 0.9);
                 }
             }
             Go::LivePlay(n) => {
                 let set = ui.set;
                 live_start(&mut game, &mut ui, &mut save, &net, &pack, set, n);
-                if !save.badger_mode {
-                    sounds.named("scenemov", Snd::Click, 0.9);
-                }
+                sounds.named("scenemov", Snd::Click, 0.9);
             }
             Go::LiveSet(d) => {
                 let sets = pack.collections.len().max(1) as i32;
@@ -1271,7 +1138,7 @@ pub fn act(
             Go::Daily => {
                 if !game.drawing_daily() {
                     game.request_daily();
-                    ui.toast("Барсуки копают свежий уровень…");
+                    ui.toast("Генерируем свежий уровень…");
                 }
             }
             Go::Quit => {
@@ -1337,17 +1204,6 @@ pub fn act(
                 save.fullscreen = !save.fullscreen;
                 window.mode = window_mode(save.fullscreen);
             }
-            Go::BadgerMode => {
-                save.badger_mode = !save.badger_mode;
-                ui.toast(if save.badger_mode {
-                    "Пасхалка: включён режим барсука!"
-                } else {
-                    "Возвращён классический WinPlex HD!"
-                });
-                let keep = ui.focus;
-                ui.dirty = true;
-                ui.focus = keep;
-            }
             Go::Door => {
                 save.door_open = net.role != Role::Host;
                 if save.door_open { net.host() } else { net.stop() }
@@ -1383,7 +1239,7 @@ pub fn act(
             ui.focus = keep;
         }
     }
-    let live = ui.screen == Screen::Game && game.live.is_some() && !pack.tunes.is_empty() && !save.badger_mode;
+    let live = ui.screen == Screen::Game && game.live.is_some() && !pack.tunes.is_empty();
     sounds.hush = live;
     sounds.midi.set(live && save.music > 0, &pack.tunes);
     sounds.music(if ui.screen == Screen::Game { 1 + game.theme % 3 } else { 0 });

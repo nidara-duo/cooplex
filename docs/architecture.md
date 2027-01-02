@@ -33,8 +33,8 @@ cooplex/
     │       ├── level.rs            # levels.dat/.dXX (1536 Б), .mpx, Tile, SpecialPort
     │       ├── score_dbf.rs        # DBaseIV score.dat чтение/запись/слияние
     │       ├── profiles.rs         # profiles.json (соло + кооп рекорды)
-    │       ├── config.rs           # cooplex.toml + совместимость с Winplex.INI
-    │       ├── playlist.rs         # WinPlex.m3u + сканирование media/
+    │       ├── config.rs           # cooplex.toml + совместимость с cooplex.ini
+    │       ├── playlist.rs         # cooplex.m3u + сканирование media/
     │       └── manifest.rs         # assets/manifest.toml + звуковые паки .wps
     │
     ├── cooplex-core/               # Чистое детерминированное ядро симуляции (без Bevy)
@@ -80,7 +80,7 @@ cooplex/
             └── main.rs             # inventory, levels, show, sim, trace, sandbox, soak-all
 ```
 
-> **Путь миграции от текущего прототипа**: существующие модули корневого крейта (`src/level.rs`, `src/assets.rs`, `src/game/`, `crates/winplex-bevy/`) служат стартовым ориентиром. На этапе реализации (см. [README.md](README.md)) код поэтапно переносится и расширяется до полной суб-тиковой модели в указанных крейтах.
+> **Путь миграции от текущего прототипа**: существующие модули корневого крейта (`src/level.rs`, `src/assets.rs`, `src/game/`) служат стартовым ориентиром. На этапе реализации (см. [README.md](README.md)) код поэтапно переносится и расширяется до полной суб-тиковой модели в указанных крейтах.
 
 ---
 
@@ -120,7 +120,7 @@ flowchart LR
 ```
 
 ### 3.1. Настраиваемый фиксированный шаг симуляции
-В WinPlex скорость игры регулируется в реальном времени (`30..100` мс/тик). Поэтому вместо жёсткого `Time<Fixed>` с константой используется ресурс `SimClock`:
+В Cooplex скорость игры регулируется в реальном времени (`30..100` мс/тик). Поэтому вместо жёсткого `Time<Fixed>` с константой используется ресурс `SimClock`:
 - `interval_ms: u32` (`30..=100`, по умолчанию `30`);
 - `accumulator_secs: f32`;
 - `max_steps_per_frame: u32 = 4` (защита от «спирали смерти» при сворачивании окна);

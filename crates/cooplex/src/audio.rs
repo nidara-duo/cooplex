@@ -55,7 +55,7 @@ pub struct Sounds {
     queue: Vec<(Snd, f32, f32)>,
     want: usize,
     playing: Option<usize>,
-    /// Звуки из своей копии WinPlex, по имени.
+    /// Звуки из пользовательского набора или встроенного классического пака, по имени.
     pub named: HashMap<String, Handle<AudioSource>>,
     named_queue: Vec<(Handle<AudioSource>, f32)>,
     /// Своя музыка молчит: играет MIDI.
@@ -73,7 +73,7 @@ impl Sounds {
             self.queue.push((s, volume, pitch));
         }
     }
-    /// Звук из своей копии WinPlex, а если её нет — похожий по смыслу наш.
+    /// Классический или пользовательский звук, а если его нет — похожий по смыслу синтезированный.
     pub fn named(&mut self, name: &str, own: Snd, volume: f32) {
         match self.named.get(name) {
             Some(h) if self.named_queue.iter().filter(|q| q.0 == *h).count() < 2 => self.named_queue.push((h.clone(), volume)),

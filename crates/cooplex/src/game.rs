@@ -11,15 +11,15 @@ use bevy::prelude::*;
 use cooplex_core::{Dir, Event, Input, Level, Status, World, TICK_HZ};
 use std::collections::VecDeque;
 use std::sync::{mpsc, Mutex};
-use winplex::game::live::Live;
-use winplex::game::GameStatus;
+use cooplex_classic::game::live::Live;
+use cooplex_classic::game::GameStatus;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LevelId {
     Campaign(usize),
     Daily(u32),
     Custom(usize),
-    /// Набор WinPlex и номер уровня в нём.
+    /// Классический набор и номер уровня в нём.
     Live(usize, usize),
     /// Уровень, который ведёт мамин компьютер.
     Visit,
@@ -58,10 +58,10 @@ pub struct Pad {
 pub struct Game {
     pub level: Option<Level>,
     pub world: Option<World>,
-    /// Партия в режиме WinPlex; одновременно с `world` не бывает.
+    /// Классическая партия; одновременно с `world` не бывает.
     pub live: Option<LiveGame>,
-    live_level: Option<winplex::level::Level>,
-    /// Файл набора WinPlex: под этим именем хранятся пройденные уровни.
+    live_level: Option<cooplex_classic::level::Level>,
+    /// Файл классического набора: под этим именем хранятся пройденные уровни.
     live_file: String,
     pub id: LevelId,
     pub name: String,
@@ -146,7 +146,7 @@ impl Game {
         self.restart(net);
     }
 
-    pub fn start_live(&mut self, file: &str, set: usize, n: usize, level: &winplex::level::Level, net: &Net) {
+    pub fn start_live(&mut self, file: &str, set: usize, n: usize, level: &cooplex_classic::level::Level, net: &Net) {
         self.name = format!("{:03}  {}", n + 1, level.title);
         self.theme = 0;
         self.id = LevelId::Live(set, n);
@@ -298,9 +298,9 @@ impl Game {
     }
 }
 
-/// Тики WinPlex (30 мс) → сороковые доли секунды, в которых живёт часы полоски.
+/// Классические тики (30 мс) → сороковые доли секунды, в которых живут часы полоски.
 pub fn live_time(ticks: u32) -> u32 {
-    (ticks as u64 * winplex::game::live::TICK_MS as u64 * TICK_HZ as u64 / 1000) as u32
+    (ticks as u64 * cooplex_classic::game::live::TICK_MS as u64 * TICK_HZ as u64 / 1000) as u32
 }
 
 pub fn custom_dir() -> std::path::PathBuf {
@@ -607,7 +607,7 @@ pub fn simulate(
     let ready = game.daily.as_ref().and_then(|d| d.lock().ok().and_then(|r| r.try_recv().ok()));
     if let Some(level) = ready {
         game.daily = None;
-        // Пока барсуки копали, могли уже начать другой уровень: не выдёргиваем из него.
+        // Пока уровень дня генерируется, могли уже начать другой уровень: не выдёргиваем из него.
         if ui.screen != Screen::Game {
             game.start(LevelId::Daily(save::today()), level, &net);
             ui.go(Screen::Game);
@@ -634,9 +634,9 @@ pub fn simulate(
     while game.acc >= tick {
         game.acc -= tick;
         if guest {
-            guest_tick(&mut game, &net, save.badger_mode, &mut sounds, &mut fx);
+            guest_tick(&mut game, &net, &mut sounds, &mut fx);
         } else {
-            host_tick(&mut game, &net, save.badger_mode, &mut sounds, &mut fx);
+            host_tick(&mut game, &net, &mut sounds, &mut fx);
         }
     }
     game.alpha = (game.acc / tick).clamp(0.0, 1.0);
@@ -691,7 +691,7 @@ fn give_reward(game: &mut Game, save: &mut Save) {
     game.reward = Some(Reward { stars, ticks, record });
 }
 
-fn host_tick(game: &mut Game, net: &Net, badger: bool, sounds: &mut Sounds, fx: &mut Fx) {
+fn host_tick(game: &mut Game, net: &Net, sounds: &mut Sounds, fx: &mut Fx) {
     let mut a = game.pads[0].input();
     if let Some(auto) = &mut game.autoplay {
         a = auto.pop_front().unwrap_or_default();
@@ -727,7 +727,7 @@ fn host_tick(game: &mut Game, net: &Net, badger: bool, sounds: &mut Sounds, fx: 
                 game.history.pop_front();
             }
         }
-        classic::react(l, 0, [a, b], badger, sounds, fx);
+        classic::react(l, 0, [a, b], sounds, fx);
         return;
     }
     let Some(w) = &mut game.world else { return };
@@ -749,10 +749,10 @@ fn host_tick(game: &mut Game, net: &Net, badger: bool, sounds: &mut Sounds, fx: 
             game.history.pop_front();
         }
     }
-    react(w, 0, badger, sounds, fx);
+    react(w, 0, sounds, fx);
 }
 
-fn guest_tick(game: &mut Game, net: &Net, badger: bool, sounds: &mut Sounds, fx: &mut Fx) {
+fn guest_tick(game: &mut Game, net: &Net, sounds: &mut Sounds, fx: &mut Fx) {
     net.send(&Msg::Keys(game.pads[0].input()));
     game.pads[0].once = Input::default();
     // Отстали от хозяина — догоняем чуть быстрее, без рывка.
@@ -770,7 +770,7 @@ fn guest_tick(game: &mut Game, net: &Net, badger: bool, sounds: &mut Sounds, fx:
                 game.resyncs += 1;
                 net.send(&Msg::Resync);
             }
-            classic::react(l, 1, [a, b], badger, sounds, fx);
+            classic::react(l, 1, [a, b], sounds, fx);
             continue;
         }
         let Some(w) = &mut game.world else { return };
@@ -778,49 +778,37 @@ fn guest_tick(game: &mut Game, net: &Net, badger: bool, sounds: &mut Sounds, fx:
         if sum != 0 && sum != w.checksum().max(1) {
             net.send(&Msg::Resync);
         }
-        react(w, 1, badger, sounds, fx);
+        react(w, 1, sounds, fx);
     }
 }
 
 /// Событие мира → звук и искры.
-fn react(w: &World, me: usize, badger: bool, sounds: &mut Sounds, fx: &mut Fx) {
+fn react(w: &World, me: usize, sounds: &mut Sounds, fx: &mut Fx) {
     let pl = &w.players[me];
     let ear = Vec2::new(pl.x as f32, pl.y as f32);
     let far = |x: i32, y: i32| {
         let d = (Vec2::new(x as f32, y as f32) - ear).length();
         (1.15 - d / 22.0).clamp(0.12, 1.0)
     };
-    let wp = |sounds: &mut Sounds, name: &str, own: Snd, vol: f32, pitch: f32| {
-        if badger {
-            sounds.play_at(own, vol, pitch);
-        } else {
-            sounds.named(name, own, vol);
-        }
+    let sfx = |sounds: &mut Sounds, name: &str, own: Snd, vol: f32| {
+        sounds.named(name, own, vol);
     };
     for e in &w.events {
         fx.event(e, w);
-        let wobble = 0.94 + 0.03 * (w.tick % 5) as f32;
         match *e {
-            Event::Step { .. } => {
-                if badger {
-                    sounds.play_at(Snd::Step, 0.35, wobble);
-                }
-            }
-            Event::Dig { x, y } => wp(sounds, "mnamna", Snd::Dig, 0.7 * far(x, y), wobble),
-            Event::Mandarin { .. } => {
-                let up = w.got as f32 / w.need.max(1) as f32;
-                wp(sounds, "brink", Snd::Mandarin, 0.95, 0.9 + 0.25 * up.min(1.0));
-            }
-            Event::Gift { .. } => wp(sounds, "finish2", Snd::Gift, 0.9, 1.0),
-            Event::Key { .. } | Event::Cracker { .. } => wp(sounds, "dik", Snd::Key, 0.9, 1.0),
+            Event::Step { .. } => {}
+            Event::Dig { x, y } => sfx(sounds, "mnamna", Snd::Dig, 0.7 * far(x, y)),
+            Event::Mandarin { .. } => sfx(sounds, "brink", Snd::Mandarin, 0.95),
+            Event::Gift { .. } => sfx(sounds, "finish2", Snd::Gift, 0.9),
+            Event::Key { .. } | Event::Cracker { .. } => sfx(sounds, "dik", Snd::Key, 0.9),
             Event::Door { .. } => sounds.play(Snd::Door),
             Event::CrackerLit { x, y } => sounds.play_at(Snd::Fuse, far(x, y), 1.0),
-            Event::Push { .. } => wp(sounds, "push", Snd::Push, 0.85, wobble),
-            Event::Land { x, y } => wp(sounds, "kan", Snd::Land, 0.85 * far(x, y), wobble),
-            Event::SoftLand { x, y } => wp(sounds, "fiit", Snd::Soft, 0.65 * far(x, y), wobble),
-            Event::Blast { x, y, sweet } => wp(sounds, if sweet { "priz" } else { "explos" }, if sweet { Snd::Sweet } else { Snd::Blast }, far(x, y), 1.0),
-            Event::Pop { x, y } => wp(sounds, "bag", Snd::Pop, far(x, y), 1.0),
-            Event::HoleIn { .. } => wp(sounds, "truba", Snd::Hole, 0.85, 1.0),
+            Event::Push { .. } => sfx(sounds, "push", Snd::Push, 0.85),
+            Event::Land { x, y } => sfx(sounds, "kan", Snd::Land, 0.85 * far(x, y)),
+            Event::SoftLand { x, y } => sfx(sounds, "fiit", Snd::Soft, 0.65 * far(x, y)),
+            Event::Blast { x, y, sweet } => sfx(sounds, if sweet { "priz" } else { "explos" }, if sweet { Snd::Sweet } else { Snd::Blast }, far(x, y)),
+            Event::Pop { x, y } => sfx(sounds, "bag", Snd::Pop, far(x, y)),
+            Event::HoleIn { .. } => sfx(sounds, "truba", Snd::Hole, 0.85),
             Event::Plate { down, .. } => sounds.play(if down { Snd::PlateDown } else { Snd::PlateUp }),
             Event::ExitOpen { .. } => sounds.play(Snd::ExitOpen),
             Event::Snowball { hit, .. } => {
@@ -834,8 +822,8 @@ fn react(w: &World, me: usize, badger: bool, sounds: &mut Sounds, fx: &mut Fx) {
             Event::Left { .. } => sounds.play(Snd::Bye),
             Event::Poof { .. } => sounds.play(Snd::Splat),
             Event::NeedMore | Event::WaitForMum => sounds.play(Snd::Nope),
-            Event::Won => wp(sounds, "finish1", Snd::Win, 1.0, 1.0),
-            Event::Lost => wp(sounds, "dead", Snd::Lose, 0.8, 1.0),
+            Event::Won => sfx(sounds, "finish1", Snd::Win, 1.0),
+            Event::Lost => sfx(sounds, "dead", Snd::Lose, 0.8),
         }
     }
 }

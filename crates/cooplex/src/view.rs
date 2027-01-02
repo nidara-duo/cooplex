@@ -1,12 +1,11 @@
-//! Картинка: поле, барсуки, карта по Tab, частицы, фон меню.
+//! Картинка: поле, игроки, карта по Tab, частицы, фон меню.
 //!
 //! Каждый кадр собираем список «что нарисовать» и раскладываем его по готовым спрайтам.
 
-use crate::art::{pose, Art, WinplexArt, SPRITE_SCALE};
-use crate::campaign::CHAPTERS;
-use crate::classic::{self, kolobok_blink, wp_draw, wp_draw_clamped, wp_map_draw};
+use crate::art::{Art, ClassicArt, SPRITE_SCALE};
+use crate::classic::{self, classic_draw, classic_draw_clamped, classic_map_draw, kolobok_blink};
 use crate::game::Game;
-use crate::save::{Save, DONE, GIFT, LEVELS};
+use crate::save::Save;
 use crate::ui::{Screen, Ui};
 use bevy::prelude::*;
 use cooplex_core::rng::Rng;
@@ -14,15 +13,11 @@ use cooplex_core::{Act, Cell, Dir, Event, Floor, Player, Status, Tile, World};
 
 #[derive(Clone, Copy)]
 pub enum Tex {
-    Atlas,
-    Map,
-    Tree,
-    Menu,
-    Wall,
-    /// Вшитый HD-ремастер WinPlex 2002 (поле, миникарта, фон меню).
-    Winplex,
-    WinplexMap,
-    WinplexMenu,
+    Fx,
+    /// Вшитый HD-пак Cooplex (поле, миникарта, фон меню).
+    Classic,
+    ClassicMap,
+    ClassicMenu,
 }
 
 pub struct Draw {
@@ -309,28 +304,24 @@ pub fn render(
     if playing && game.live.is_some() {
         classic::field(&mut out, &art, &game, &save, &mut fx, win, t, time.delta_secs());
         if game.map {
-            classic::overview(&mut out, &art, &game, &save, win, t);
+            classic::overview(&mut out, &art, &game, win, t);
         }
     } else if playing {
         field(&mut out, &art, &mut game, &save, &mut fx, win, t, time.delta_secs());
         if game.map {
-            overview(&mut out, &art, &game, &save, win, t);
+            overview(&mut out, &art, &game, win, t);
         }
     } else {
-        backdrop(&mut out, &art, &save, win, t, ui.screen == Screen::Menu);
+        backdrop(&mut out, &art, win, t, ui.screen == Screen::Menu);
     }
     particles(&mut out, &art, &fx, win, playing);
 
     sync_pool(&mut commands, &out, &mut pool, &mut sprites, |tex| {
         match tex {
-            Tex::Winplex => &art.winplex.atlas,
-            Tex::WinplexMap => &art.winplex.map,
-            Tex::WinplexMenu => &art.winplex.menu,
-            Tex::Atlas => &art.atlas,
-            Tex::Map => &art.map,
-            Tex::Tree => &art.tree,
-            Tex::Menu => &art.menu,
-            Tex::Wall => &art.wall,
+            Tex::Classic => &art.classic.atlas,
+            Tex::ClassicMap => &art.classic.map,
+            Tex::ClassicMenu => &art.classic.menu,
+            Tex::Fx => &art.fx,
         }
         .clone()
     });
@@ -386,7 +377,7 @@ fn sync_pool(
 
 pub fn spr(id: usize, pos: Vec2, z: f32, size: f32) -> Draw {
     Draw {
-        tex: Tex::Atlas,
+        tex: Tex::Fx,
         rect: Some(Art::rect(id)),
         pos,
         z,
@@ -397,16 +388,11 @@ pub fn spr(id: usize, pos: Vec2, z: f32, size: f32) -> Draw {
     }
 }
 
-/// Кусок грунта ровно в свою клетку.
-pub fn block(id: usize, pos: Vec2, z: f32, px: f32) -> Draw {
-    Draw { rect: Some(Art::cell_rect(id)), size: Vec2::splat(px * 97.0 / 96.0), ..spr(id, pos, z, px) }
-}
-
 /// Одноцветный прямоугольник: точка из середины спрайта «круг».
 pub fn plain(art: &Art, pos: Vec2, z: f32, size: Vec2, color: Color) -> Draw {
     Draw {
-        tex: Tex::Map,
-        rect: Some(Rect::from_center_size(Art::map_rect(art.ids.dot).center(), Vec2::splat(2.0))),
+        tex: Tex::Fx,
+        rect: Some(Rect::from_center_size(Art::rect(art.ids.dot).center(), Vec2::splat(4.0))),
         pos,
         z,
         size,
@@ -426,7 +412,7 @@ fn rest(left: u8, total: u8, alpha: f32) -> f32 {
     if left == 0 || total == 0 { 0.0 } else { ((left as f32 - alpha) / total as f32).clamp(0.0, 1.0) }
 }
 
-/// Где барсук на экране, в клетках, и его размер (в лазу он сжимается).
+/// Где игрок на экране, в клетках, и его размер (в телепорте он сжимается).
 fn body(p: &Player, alpha: f32) -> (Vec2, f32) {
     let v = |x: i32, y: i32| Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
     let d = Vec2::new(p.dx as f32, p.dy as f32);
@@ -438,7 +424,7 @@ fn body(p: &Player, alpha: f32) -> (Vec2, f32) {
             let q = (1.0 - k) / 0.28;
             (a - d * (1.0 - q), 1.0 - 0.75 * q)
         } else if k > 0.28 {
-            // Под землёй: камера плавно переезжает к другому лазу.
+            // Под землёй: камера плавно переезжает к другому телепорту.
             (a.lerp(b, 1.0 - (k - 0.28) / 0.44), 0.0)
         } else {
             let q = 1.0 - k / 0.28;
@@ -446,11 +432,6 @@ fn body(p: &Player, alpha: f32) -> (Vec2, f32) {
         };
     }
     (v(p.x, p.y) - d * k, 1.0)
-}
-
-fn mask(w: &World, x: i32, y: i32, same: impl Fn(Tile) -> bool) -> usize {
-    let s = |dx: i32, dy: i32| same(w.at(x + dx, y + dy).t) as usize;
-    s(0, -1) | s(1, 0) << 1 | s(0, 1) << 2 | s(-1, 0) << 3
 }
 
 /// Камера: за своим игроком; вдвоём за одним компьютером — за серединой, отъезжая, чтобы влезли оба.
@@ -488,7 +469,6 @@ fn field(out: &mut Vec<Draw>, art: &Art, game: &mut Game, save: &Save, fx: &mut 
     let key = (game.world.as_ref().map_or(0, |w| w.tick), game.name.len() + game.theme * 100);
     let Some(w) = &game.world else { return };
     let ids = &art.ids;
-    let theme = &CHAPTERS[game.theme];
 
     let mut focus = body(&w.players[me], a).0;
     if !w.players[me].alive && me == 1 {
@@ -500,81 +480,44 @@ fn field(out: &mut Vec<Draw>, art: &Art, game: &mut Game, save: &Save, fx: &mut 
     let half = win / px / 2.0;
     let at = |c: Vec2| Vec2::new((c.x - cam.x) * px, (cam.y - c.y) * px);
     let mid = |x: i32, y: i32| Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-    let tint = |c: [f32; 3]| Color::srgb(c[0], c[1], c[2]);
 
-    let badger = save.badger_mode;
-    let wp = &art.winplex;
+    let wp = &art.classic;
     let (x0, x1) = (((cam.x - half.x).floor() as i32 - 1).max(0), ((cam.x + half.x).ceil() as i32 + 1).min(w.w));
     let (y0, y1) = (((cam.y - half.y).floor() as i32 - 1).max(0), ((cam.y + half.y).ceil() as i32 + 1).min(w.h));
-    if badger {
-        // Задняя стенка кусками 4×4 клетки (режим барсука).
-        for by in y0.div_euclid(4)..=(y1 - 1).div_euclid(4) {
-            for bx in x0.div_euclid(4)..=(x1 - 1).div_euclid(4) {
-                let (cw, ch) = ((w.w - bx * 4).min(4) as f32, (w.h - by * 4).min(4) as f32);
-                let c = Vec2::new(bx as f32 * 4.0 + cw / 2.0, by as f32 * 4.0 + ch / 2.0);
-                out.push(Draw {
-                    tex: Tex::Wall,
-                    rect: Some(Rect::new(0.0, 0.0, cw * 96.0, ch * 96.0)),
-                    pos: at(c),
-                    z: 0.0,
-                    size: Vec2::new(cw, ch) * px + 0.6,
-                    color: tint(theme.wall),
-                    flip: false,
-                    rot: 0.0,
-                });
-            }
-        }
-    } else {
-        // Классический чёрный фон коридоров WinPlex.
-        let size = Vec2::new(w.w as f32, w.h as f32);
-        out.push(plain(art, at(size / 2.0), 0.0, size * px, Color::BLACK));
-    }
+    // Чёрный фон коридоров.
+    let size = Vec2::new(w.w as f32, w.h as f32);
+    out.push(plain(art, at(size / 2.0), 0.0, size * px, Color::BLACK));
 
     for y in y0..y1 {
         for x in x0..x1 {
             let c = w.at(x, y);
             let here = mid(x, y);
             let f = w.floor_at(x, y);
-            if badger {
-                let solid = |dx: i32, dy: i32| matches!(w.at(x + dx, y + dy).t, Tile::Snow | Tile::Stone) as usize;
-                let dark = solid(0, -1) | solid(-1, 0) << 1 | solid(-1, -1) << 2;
-                if dark != 0 && solid(0, 0) == 0 {
-                    out.push(block(ids.shade + dark, at(here), 0.9, px));
-                }
-                if let Some(k) = f.plate() {
-                    out.push(spr(ids.plate + 4 * k + w.gates[k] as usize, at(here), 1.0, px));
-                }
-                if let Some(k) = f.gate() {
-                    out.push(spr(ids.plate + 2 + 4 * k + w.gates[k] as usize, at(here), 1.0, px));
-                }
-                tile(out, art, w, c, (x, y), a, t, px, &at, theme.snow);
-            } else {
-                if let Some(k) = f.plate() {
-                    let name = match (k, w.gates[k]) {
-                        (0, false) => "plate00",
-                        (0, true) => "plate01",
-                        (_, false) => "plate10",
-                        (_, true) => "plate11",
-                    };
-                    out.extend(wp_draw(wp, name, 0, at(here), 1.0, px));
-                }
-                if let Some(k) = f.gate() {
-                    let name = match (k, w.gates[k]) {
-                        (0, false) => "gate00",
-                        (0, true) => "gate01",
-                        (_, false) => "gate10",
-                        (_, true) => "gate11",
-                    };
-                    out.extend(wp_draw(wp, name, 0, at(here), 1.2, px));
-                }
-                tile_winplex(out, art, w, c, (x, y), a, t, px, &at);
+            if let Some(k) = f.plate() {
+                let name = match (k, w.gates[k]) {
+                    (0, false) => "plate00",
+                    (0, true) => "plate01",
+                    (_, false) => "plate10",
+                    (_, true) => "plate11",
+                };
+                out.extend(classic_draw(wp, name, 0, at(here), 1.0, px));
             }
+            if let Some(k) = f.gate() {
+                let name = match (k, w.gates[k]) {
+                    (0, false) => "gate00",
+                    (0, true) => "gate01",
+                    (_, false) => "gate10",
+                    (_, true) => "gate11",
+                };
+                out.extend(classic_draw(wp, name, 0, at(here), 1.2, px));
+            }
+            tile(out, art, w, c, (x, y), a, t, px, &at);
         }
     }
 
     // Рама вокруг поля.
     let (tl, br) = (at(Vec2::ZERO), at(Vec2::new(w.w as f32, w.h as f32)));
-    let night = if badger { Color::srgb(0.045, 0.055, 0.11) } else { Color::srgb(0.025, 0.035, 0.06) };
+    let night = Color::srgb(0.025, 0.035, 0.06);
     let far = win.x + win.y;
     for (x0, y0, x1, y1) in [
         (-far, tl.y, far, far),
@@ -596,30 +539,7 @@ fn field(out: &mut Vec<Draw>, art: &Art, game: &mut Game, save: &Save, fx: &mut 
         if size <= 0.0 || (p.act == Act::Home && p.left == 0) {
             continue;
         }
-        if badger {
-            let base = if i == 0 { ids.mum } else { ids.son };
-            let fast = (t * 15.0) as usize;
-            let slow = (t * 7.0) as usize;
-            let frame = if p.left > 0 || matches!(p.act, Act::Walk) {
-                match (p.act, p.face) {
-                    (Act::Push, _) => pose::PUSH + fast % 4,
-                    (_, Dir::Up) => pose::CLIMB + fast % 8,
-                    _ => pose::WALK + fast % 8,
-                }
-            } else if p.idle > 900 {
-                pose::SLEEP + (t * 2.5) as usize % 4
-            } else {
-                pose::IDLE + slow % 8
-            };
-            let mut glow = spr(ids.glow, at(c), 0.5, px * 4.6);
-            glow.color = Color::srgba(1.0, 0.85, 0.6, 0.16);
-            out.push(glow);
-            let mut d = spr(base + frame, at(c), 4.0, px * size);
-            d.flip = p.mirror && frame < pose::JOY && frame >= pose::WALK;
-            out.push(d);
-        } else {
-            kolobok_cooplex(out, wp, p, i, w.status, game.ended, t, at(c), px * size);
-        }
+        kolobok_cooplex(out, wp, p, i, w.status, game.ended, t, at(c), px * size);
         if p.snowed > 0 {
             let k = p.snowed as f32 / 100.0;
             let mut s = spr(ids.puff, at(c - Vec2::Y * 0.3), 4.2, px * 0.55);
@@ -634,34 +554,20 @@ fn field(out: &mut Vec<Draw>, art: &Art, game: &mut Game, save: &Save, fx: &mut 
                 let mut r = spr(ids.dot, e, 9.0, 62.0);
                 r.color = Color::srgba(0.05, 0.08, 0.18, 0.85);
                 out.push(r);
-                if badger {
-                    out.push(spr(if i == 0 { ids.mum } else { ids.son }, e, 9.1, 48.0));
-                } else {
-                    out.extend(wp_draw(wp, if i == 0 { "p1_idle" } else { "p2_idle" }, 0, e, 9.1, 44.0));
-                }
+                out.extend(classic_draw(wp, if i == 0 { "p1_idle" } else { "p2_idle" }, 0, e, 9.1, 44.0));
             }
         }
     }
     if w.status == Status::Lost {
         let p = &w.players[0];
         let c = mid(p.x, p.y);
-        if badger {
-            if game.ended > 0.25 {
-                out.push(spr(ids.mum + pose::SLEEP, at(c), 5.2, px));
-                for k in 0..3 {
-                    let b = t * 4.0 + k as f32 * 2.1;
-                    out.push(spr(ids.star, at(c + Vec2::new(b.cos() * 0.4, -0.45 + b.sin() * 0.1)), 5.3, px * 0.24));
-                }
-            }
-        } else {
-            let f = (game.ended * 7.0) as usize;
-            out.extend(wp_draw_clamped(wp, "p1_dead", f, at(c), 5.2, px));
-        }
-    } else if !badger && w.status == Status::Won {
+        let f = (game.ended * 7.0) as usize;
+        out.extend(classic_draw_clamped(wp, "p1_dead", f, at(c), 5.2, px));
+    } else if w.status == Status::Won {
         let p = &w.players[0];
         let c = mid(p.x, p.y);
         let f = (game.ended * 8.0) as usize;
-        out.extend(wp_draw_clamped(wp, "p1_finish", f, at(c), 5.2, px));
+        out.extend(classic_draw_clamped(wp, "p1_finish", f, at(c), 5.2, px));
     }
     for (p, age, who) in &game.pings {
         for k in 0..2 {
@@ -677,11 +583,11 @@ pub fn ping_color(who: usize) -> Color {
     if who == 0 { Color::srgb(1.0, 0.45, 0.4) } else { Color::srgb(0.3, 0.9, 0.85) }
 }
 
-/// Отрисовка Колобка (P1 красный / P2 бирюзовый) в 50 новых уровнях.
+/// Отрисовка Колобка (P1 красный / P2 бирюзовый) в кампании.
 #[allow(clippy::too_many_arguments)]
 fn kolobok_cooplex(
     out: &mut Vec<Draw>,
-    wp: &WinplexArt,
+    wp: &ClassicArt,
     p: &Player,
     who: usize,
     status: Status,
@@ -727,13 +633,13 @@ fn kolobok_cooplex(
         (idle, kolobok_blink(t + who as f32 * 1.7), false)
     };
     let _ = ended;
-    let draw = if clamped { wp_draw_clamped(wp, name, k, pos, z, px) } else { wp_draw(wp, name, k, pos, z, px) };
+    let draw = if clamped { classic_draw_clamped(wp, name, k, pos, z, px) } else { classic_draw(wp, name, k, pos, z, px) };
     out.extend(draw);
 }
 
-/// Отрисовка клетки 50 новых уровней в классическом HD-стиле WinPlex 2002.
+/// Отрисовка клетки кампании в классическом HD-стиле Cooplex.
 #[allow(clippy::too_many_arguments)]
-fn tile_winplex(
+fn tile(
     out: &mut Vec<Draw>,
     art: &Art,
     w: &World,
@@ -744,7 +650,7 @@ fn tile_winplex(
     px: f32,
     at: &impl Fn(Vec2) -> Vec2,
 ) {
-    let wp = &art.winplex;
+    let wp = &art.classic;
     let ids = &art.ids;
     let here = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
     let k = rest(c.left, c.total, a);
@@ -754,10 +660,10 @@ fn tile_winplex(
     let at_fps = |fps: f32| (phase * fps) as usize;
     match c.t {
         Tile::Snow => {
-            out.extend(wp_draw(wp, "pom5", 0, at(here), 2.0, px));
+            out.extend(classic_draw(wp, "pom5", 0, at(here), 2.0, px));
         }
         Tile::Stone => {
-            out.extend(wp_draw(wp, "pom1", 0, at(here), 2.1, px));
+            out.extend(classic_draw(wp, "pom1", 0, at(here), 2.1, px));
         }
         Tile::Rock => {
             let (name, frame) = if c.left > 0 && c.dx != 0 {
@@ -765,16 +671,16 @@ fn tile_winplex(
             } else {
                 ("pom4", 0)
             };
-            out.extend(wp_draw(wp, name, frame, at(moving), 3.0, px));
+            out.extend(classic_draw(wp, name, frame, at(moving), 3.0, px));
         }
         Tile::Mandarin => {
-            out.extend(wp_draw(wp, "pom6", at_fps(10.0), at(moving), 3.0, px));
+            out.extend(classic_draw(wp, "pom6", at_fps(10.0), at(moving), 3.0, px));
         }
         Tile::Log => {
-            out.extend(wp_draw(wp, "pomh", 0, at(here), 2.2, px));
+            out.extend(classic_draw(wp, "pomh", 0, at(here), 2.2, px));
         }
         Tile::Ice => {
-            out.extend(wp_draw(wp, "pom7", 0, at(here), 2.2, px));
+            out.extend(classic_draw(wp, "pom7", 0, at(here), 2.2, px));
         }
         Tile::Exit => {
             if w.exit_open {
@@ -783,13 +689,13 @@ fn tile_winplex(
                 out.push(g);
             }
             let frame = if w.exit_open { (t * 12.0) as usize } else { 0 };
-            out.extend(wp_draw(wp, "pom3", frame, at(here), 2.3, px));
+            out.extend(classic_draw(wp, "pom3", frame, at(here), 2.3, px));
         }
         Tile::Thorn => {
             let stun = c.timer > 0;
             let frame = if stun { 0 } else { at_fps(16.0) };
             let shiver = if stun && c.timer < 30 { (t * 60.0).sin() * 0.03 } else { 0.0 };
-            if let Some(mut d) = wp_draw(wp, "poma", frame, at(moving + Vec2::X * shiver), 3.2, px) {
+            if let Some(mut d) = classic_draw(wp, "poma", frame, at(moving + Vec2::X * shiver), 3.2, px) {
                 if stun {
                     d.color = Color::srgb(0.6, 0.82, 1.0);
                     out.push(spr(ids.flake, at(moving - Vec2::Y * 0.1), 3.3, px * 0.65));
@@ -801,7 +707,7 @@ fn tile_winplex(
             let stun = c.timer > 0;
             let frame = if stun { 0 } else { at_fps(22.0) };
             let shiver = if stun && c.timer < 30 { (t * 60.0).sin() * 0.03 } else { 0.0 };
-            if let Some(mut d) = wp_draw(wp, "pomj", frame, at(moving + Vec2::X * shiver), 3.2, px) {
+            if let Some(mut d) = classic_draw(wp, "pomj", frame, at(moving + Vec2::X * shiver), 3.2, px) {
                 if stun {
                     d.color = Color::srgb(0.6, 0.82, 1.0);
                     out.push(spr(ids.flake, at(moving - Vec2::Y * 0.1), 3.3, px * 0.65));
@@ -810,139 +716,38 @@ fn tile_winplex(
             }
         }
         Tile::Cracker => {
-            out.extend(wp_draw(wp, "pomy", 0, at(here), 3.0, px));
+            out.extend(classic_draw(wp, "pomy", 0, at(here), 3.0, px));
         }
         Tile::Lit => {
             let hurry = 1.0 + 0.07 * (t * (12.0 + (64 - c.timer.min(64)) as f32 * 0.4)).sin();
-            out.extend(wp_draw(wp, "pomy_lit", (t * 14.0) as usize, at(here), 3.0, px * hurry));
+            out.extend(classic_draw(wp, "pomy_lit", (t * 14.0) as usize, at(here), 3.0, px * hurry));
         }
         Tile::Key => {
             let bob = Vec2::Y * 0.05 * (phase * 2.6).sin();
             let name = if c.a & 1 == 0 { "key0" } else { "key1" };
-            out.extend(wp_draw(wp, name, 0, at(here + bob), 3.0, px));
+            out.extend(classic_draw(wp, name, 0, at(here + bob), 3.0, px));
         }
         Tile::Door => {
             let name = if c.a & 1 == 0 { "door0" } else { "door1" };
-            out.extend(wp_draw(wp, name, 0, at(here), 2.2, px));
+            out.extend(classic_draw(wp, name, 0, at(here), 2.2, px));
         }
         Tile::Balloon => {
             let bob = Vec2::Y * 0.04 * (phase * 2.4).sin();
-            out.extend(wp_draw(wp, "balloon", 0, at(moving + bob), 3.0, px));
+            out.extend(classic_draw(wp, "balloon", 0, at(moving + bob), 3.0, px));
         }
         Tile::Hole => {
             let name = ["hole0", "hole1", "hole2", "hole3"][(c.a & 3) as usize];
-            out.extend(wp_draw(wp, name, 0, at(here), 2.2, px));
+            out.extend(classic_draw(wp, name, 0, at(here), 2.2, px));
         }
         Tile::Gift => {
             let bob = 1.0 + 0.04 * (phase * 3.0).sin();
-            out.extend(wp_draw(wp, "gift", 0, at(here), 3.0, px * bob));
+            out.extend(classic_draw(wp, "gift", 0, at(here), 3.0, px * bob));
         }
         Tile::Blast => {
             let q = 1.0 - k;
             let f = (q * 7.5) as usize;
             let name = if c.a == 1 { "pom6" } else { "explosion" };
-            out.extend(wp_draw_clamped(wp, name, f, at(here), 5.0, px));
-        }
-        Tile::Empty | Tile::Leaving | Tile::Player => {}
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn tile(out: &mut Vec<Draw>, art: &Art, w: &World, c: Cell, (x, y): (i32, i32), a: f32, t: f32, px: f32, at: &impl Fn(Vec2) -> Vec2, snow: [f32; 3]) {
-    let ids = &art.ids;
-    let here = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
-    let k = rest(c.left, c.total, a);
-    let moving = here - Vec2::new(c.dx as f32, c.dy as f32) * k;
-    let h = hash(x, y);
-    let phase = t + (h % 100) as f32 * 0.13;
-    match c.t {
-        Tile::Snow => {
-            let m = mask(w, x, y, |t| matches!(t, Tile::Snow | Tile::Stone));
-            let mut d = block(ids.snow + m, at(here), 2.0, px);
-            d.color = Color::srgb(snow[0], snow[1], snow[2]);
-            out.push(d);
-            if h % 11 == 0 {
-                let tw = (phase * 1.7).sin().max(0.0).powi(6);
-                let mut s = spr(ids.flake, at(here + Vec2::new((h % 7) as f32 * 0.09 - 0.27, (h % 5) as f32 * 0.1 - 0.2)), 2.5, px * 0.22);
-                s.color = Color::srgba(1.0, 1.0, 1.0, 0.25 + 0.75 * tw);
-                out.push(s);
-            }
-        }
-        Tile::Stone => {
-            let edge = |dx: i32, dy: i32| !w.inside(x + dx, y + dy);
-            let m = mask(w, x, y, |t| t == Tile::Stone)
-                | edge(0, -1) as usize | (edge(1, 0) as usize) << 1 | (edge(0, 1) as usize) << 2 | (edge(-1, 0) as usize) << 3;
-            out.push(block(ids.stone + m, at(here), 2.1, px));
-        }
-        Tile::Rock | Tile::Mandarin => {
-            // Поворот хранится в самом камне; между клетками докручиваем кадры.
-            let roll = (c.a as f32 - c.dx as f32 * 4.0 * k).rem_euclid(12.0) as usize % 12;
-            let base = if c.t == Tile::Rock { ids.rock } else { ids.mandarin };
-            let mut p = moving;
-            if c.dx != 0 && c.dy == 0 && c.left > 0 && c.t == Tile::Rock {
-                p.y -= 0.02 * (k * 20.0).sin().abs();
-            }
-            out.push(spr(base + roll, at(p), 3.0, px));
-            if c.t == Tile::Mandarin && h % 5 == (t * 0.7) as u32 % 5 {
-                let tw = (phase * 3.0).sin().max(0.0).powi(4);
-                let mut s = spr(ids.star, at(p + Vec2::new(-0.14, -0.14)), 3.1, px * 0.26 * tw);
-                s.color = Color::srgba(1.0, 1.0, 0.9, 0.9);
-                out.push(s);
-            }
-        }
-        Tile::Log => out.push(spr(ids.log, at(here), 2.2, px)),
-        Tile::Ice => out.push(spr(ids.ice, at(here), 2.2, px)),
-        Tile::Exit => {
-            if w.exit_open {
-                let mut g = spr(ids.glow, at(here), 2.0, px * (3.4 + 0.3 * (t * 3.0).sin()));
-                g.color = Color::srgba(1.0, 0.8, 0.4, 0.5);
-                out.push(g);
-            }
-            out.push(spr(ids.exit + w.exit_open as usize, at(here), 2.3, px));
-        }
-        Tile::Thorn | Tile::Spark => {
-            let stun = c.timer > 0;
-            let f = if stun { 0 } else { (phase * 10.0) as usize % 8 };
-            let base = if c.t == Tile::Thorn { ids.thorn } else { ids.spark };
-            if c.t == Tile::Spark && !stun {
-                let mut g = spr(ids.glow, at(moving), 2.9, px * 2.2);
-                g.color = Color::srgba(1.0, 0.55, 0.2, 0.4);
-                out.push(g);
-            }
-            let shiver = if stun && c.timer < 30 { (t * 60.0).sin() * 0.03 } else { 0.0 };
-            let mut d = spr(base + f, at(moving + Vec2::X * shiver), 3.2, px);
-            if stun {
-                d.color = Color::srgb(0.6, 0.78, 1.0);
-                out.push(spr(ids.flake, at(moving - Vec2::Y * 0.1), 3.3, px * 0.7));
-            }
-            out.push(d);
-        }
-        Tile::Cracker => out.push(spr(ids.cracker, at(here), 3.0, px)),
-        Tile::Lit => {
-            let hurry = 1.0 + 0.07 * (t * (12.0 + (64 - c.timer.min(64)) as f32 * 0.4)).sin();
-            out.push(spr(ids.lit + (t * 14.0) as usize % 4, at(here), 3.0, px * hurry));
-        }
-        Tile::Key => {
-            let bob = Vec2::Y * 0.05 * (phase * 2.6).sin();
-            out.push(spr(ids.key + 2 * (c.a & 1) as usize, at(here + bob), 3.0, px));
-        }
-        Tile::Door => out.push(spr(ids.key + 1 + 2 * (c.a & 1) as usize, at(here), 2.2, px)),
-        Tile::Balloon => {
-            let mut d = spr(ids.balloon, at(moving), 3.0, px);
-            d.rot = 0.06 * (phase * 2.0).sin();
-            out.push(d);
-        }
-        Tile::Hole => out.push(spr(ids.hole + (c.a & 3) as usize, at(here), 2.2, px)),
-        Tile::Gift => {
-            let bob = 1.0 + 0.04 * (phase * 3.0).sin();
-            out.push(spr(ids.gift, at(here), 3.0, px * bob));
-        }
-        Tile::Blast => {
-            let q = 1.0 - k;
-            let mut d = spr(ids.puff, at(here), 5.0, px * (0.7 + 0.8 * q));
-            d.color = if c.a == 1 { Color::srgba(1.0, 0.72, 0.3, 1.0 - q) } else { Color::srgba(1.0, 0.95, 0.85, 1.0 - q) };
-            d.rot = q + (h % 6) as f32;
-            out.push(d);
+            out.extend(classic_draw_clamped(wp, name, f, at(here), 5.0, px));
         }
         Tile::Empty | Tile::Leaving | Tile::Player => {}
     }
@@ -951,126 +756,70 @@ fn tile(out: &mut Vec<Draw>, art: &Art, w: &World, c: Cell, (x, y): (i32, i32), 
 // ------------------------------------------------------------------ карта
 
 /// Карта по Tab. Игра под ней продолжается, а все предметы нарисованы ровно в своих клетках.
-fn overview(out: &mut Vec<Draw>, art: &Art, game: &Game, save: &Save, win: Vec2, t: f32) {
+fn overview(out: &mut Vec<Draw>, art: &Art, game: &Game, win: Vec2, t: f32) {
     let Some(w) = &game.world else { return };
-    let badger = save.badger_mode;
-    let wp = &art.winplex;
+    let wp = &art.classic;
     let ids = &art.ids;
     let cell = (win.x * 0.94 / w.w as f32).min(win.y * 0.82 / w.h as f32).min(48.0).floor().max(4.0);
     let full = Vec2::new(w.w as f32, w.h as f32) * cell;
     let shift = Vec2::new(0.0, -win.y * 0.02);
     let plain = |pos: Vec2, z: f32, size: Vec2, color: Color| plain(art, pos, z, size, color);
     out.push(plain(Vec2::ZERO, 20.0, win, Color::srgba(0.02, 0.03, 0.08, 0.72)));
-    out.push(plain(shift, 20.1, full + 14.0, if badger { Color::srgb(0.85, 0.62, 0.3) } else { Color::srgb(0.28, 0.72, 0.92) }));
-    out.push(plain(shift, 20.2, full + 6.0, if badger { Color::srgb(0.1, 0.12, 0.2) } else { Color::BLACK }));
+    out.push(plain(shift, 20.1, full + 14.0, Color::srgb(0.28, 0.72, 0.92)));
+    out.push(plain(shift, 20.2, full + 6.0, Color::BLACK));
     let at = |x: f32, y: f32| shift + Vec2::new((x + 0.5) * cell - full.x / 2.0, full.y / 2.0 - (y + 0.5) * cell);
     let blink = (t * 5.0).sin() > -0.3;
     for y in 0..w.h {
         for x in 0..w.w {
             let c = w.at(x, y);
             let f = w.floor_at(x, y);
-            if !badger {
-                let pos = at(x as f32, y as f32);
-                if c.t == Tile::Player {
-                    let mut r = spr(ids.ring, pos, 20.6, cell * (2.0 + 0.4 * (t * 5.0).sin()));
-                    r.color = ping_color(c.a as usize);
-                    out.push(r);
-                    out.extend(wp_draw(wp, if c.a == 0 { "p1_idle" } else { "p2_idle" }, 0, pos, 20.5, cell * 1.45));
-                    continue;
-                }
-                let name = match c.t {
-                    Tile::Snow => Some("pom5"),
-                    Tile::Stone => Some("pom1"),
-                    Tile::Rock => Some("pom4"),
-                    Tile::Mandarin => Some("pom6"),
-                    Tile::Log => Some("pomh"),
-                    Tile::Ice => Some("pom7"),
-                    Tile::Exit => Some("pom3"),
-                    Tile::Thorn => Some("poma"),
-                    Tile::Spark => Some("pomj"),
-                    Tile::Cracker => Some("pomy"),
-                    Tile::Lit => Some("pomy_lit"),
-                    Tile::Key => Some(if c.a & 1 == 0 { "key0" } else { "key1" }),
-                    Tile::Door => Some(if c.a & 1 == 0 { "door0" } else { "door1" }),
-                    Tile::Balloon => Some("balloon"),
-                    Tile::Hole => Some(["hole0", "hole1", "hole2", "hole3"][(c.a & 3) as usize]),
-                    Tile::Gift => Some("gift"),
-                    Tile::Blast => Some("explosion"),
-                    Tile::Empty | Tile::Leaving => match f {
-                        Floor::None => None,
-                        _ => Some(match (f.gate(), f.plate()) {
-                            (Some(0), _) => if w.gates[0] { "gate01" } else { "gate00" },
-                            (Some(_), _) => if w.gates[1] { "gate11" } else { "gate10" },
-                            (_, Some(0)) => if w.gates[0] { "plate01" } else { "plate00" },
-                            _ => if w.gates[1] { "plate11" } else { "plate10" },
-                        }),
-                    },
-                    Tile::Player => None,
-                };
-                if let Some(name) = name {
-                    let mut sz = cell;
-                    if c.t == Tile::Exit && w.exit_open && blink {
-                        sz *= 1.5;
-                    } else if c.t == Tile::Gift {
-                        sz *= 1.0 + 0.15 * (t * 4.0).sin();
-                    }
-                    let frame = if c.t == Tile::Exit && w.exit_open { (t * 10.0) as usize } else if c.t == Tile::Spark { (t * 18.0) as usize } else { 0 };
-                    out.extend(wp_map_draw(wp, name, frame, pos, 20.3, sz));
-                }
+            let pos = at(x as f32, y as f32);
+            if c.t == Tile::Player {
+                let mut r = spr(ids.ring, pos, 20.6, cell * (2.0 + 0.4 * (t * 5.0).sin()));
+                r.color = ping_color(c.a as usize);
+                out.push(r);
+                out.extend(classic_draw(wp, if c.a == 0 { "p1_idle" } else { "p2_idle" }, 0, pos, 20.5, cell * 1.45));
                 continue;
             }
-            let id = match c.t {
-                Tile::Snow => Some(ids.snow + 15),
-                Tile::Stone => Some(ids.stone + 15),
-                Tile::Rock => Some(ids.rock + c.a as usize % 12),
-                Tile::Mandarin => Some(ids.mandarin),
-                Tile::Log => Some(ids.log),
-                Tile::Ice => Some(ids.ice),
-                Tile::Exit => Some(ids.exit + w.exit_open as usize),
-                Tile::Thorn => Some(ids.thorn),
-                Tile::Spark => Some(ids.spark),
-                Tile::Cracker => Some(ids.cracker),
-                Tile::Lit => Some(ids.lit),
-                Tile::Key => Some(ids.key + 2 * (c.a & 1) as usize),
-                Tile::Door => Some(ids.key + 1 + 2 * (c.a & 1) as usize),
-                Tile::Balloon => Some(ids.balloon),
-                Tile::Hole => Some(ids.hole + (c.a & 3) as usize),
-                Tile::Gift => Some(ids.gift),
-                Tile::Player => Some(if c.a == 0 { ids.mum } else { ids.son }),
-                Tile::Blast => Some(ids.puff),
+            let name = match c.t {
+                Tile::Snow => Some("pom5"),
+                Tile::Stone => Some("pom1"),
+                Tile::Rock => Some("pom4"),
+                Tile::Mandarin => Some("pom6"),
+                Tile::Log => Some("pomh"),
+                Tile::Ice => Some("pom7"),
+                Tile::Exit => Some("pom3"),
+                Tile::Thorn => Some("poma"),
+                Tile::Spark => Some("pomj"),
+                Tile::Cracker => Some("pomy"),
+                Tile::Lit => Some("pomy_lit"),
+                Tile::Key => Some(if c.a & 1 == 0 { "key0" } else { "key1" }),
+                Tile::Door => Some(if c.a & 1 == 0 { "door0" } else { "door1" }),
+                Tile::Balloon => Some("balloon"),
+                Tile::Hole => Some(["hole0", "hole1", "hole2", "hole3"][(c.a & 3) as usize]),
+                Tile::Gift => Some("gift"),
+                Tile::Blast => Some("explosion"),
                 Tile::Empty | Tile::Leaving => match f {
                     Floor::None => None,
-                    _ => {
-                        let (k, g) = f.gate().map_or((f.plate().unwrap_or(0), 0), |g| (g, 2));
-                        Some(ids.plate + 4 * k + g + w.gates[k] as usize)
-                    }
+                    _ => Some(match (f.gate(), f.plate()) {
+                        (Some(0), _) => if w.gates[0] { "gate01" } else { "gate00" },
+                        (Some(_), _) => if w.gates[1] { "gate11" } else { "gate10" },
+                        (_, Some(0)) => if w.gates[0] { "plate01" } else { "plate00" },
+                        _ => if w.gates[1] { "plate11" } else { "plate10" },
+                    }),
                 },
+                Tile::Player => None,
             };
-            let Some(id) = id else { continue };
-            let mut d = Draw {
-                tex: Tex::Map,
-                rect: Some(Art::map_rect(id)),
-                pos: at(x as f32, y as f32),
-                z: 20.3,
-                size: Vec2::splat(cell),
-                color: Color::WHITE,
-                flip: false,
-                rot: 0.0,
-            };
-            match c.t {
-                Tile::Snow => d.color = Color::srgb(0.52, 0.6, 0.76),
-                Tile::Player => {
-                    let mut r = spr(ids.ring, d.pos, 20.6, cell * (2.0 + 0.4 * (t * 5.0).sin()));
-                    r.color = ping_color(c.a as usize);
-                    out.push(r);
-                    d.size *= 1.5;
-                    d.z = 20.5;
+            if let Some(name) = name {
+                let mut sz = cell;
+                if c.t == Tile::Exit && w.exit_open && blink {
+                    sz *= 1.5;
+                } else if c.t == Tile::Gift {
+                    sz *= 1.0 + 0.15 * (t * 4.0).sin();
                 }
-                Tile::Exit if w.exit_open && blink => d.size *= 1.5,
-                Tile::Gift => d.size *= 1.0 + 0.15 * (t * 4.0).sin(),
-                _ => {}
+                let frame = if c.t == Tile::Exit && w.exit_open { (t * 10.0) as usize } else if c.t == Tile::Spark { (t * 18.0) as usize } else { 0 };
+                out.extend(classic_map_draw(wp, name, frame, pos, 20.3, sz));
             }
-            out.push(d);
         }
     }
     for (p, age, who) in &game.pings {
@@ -1081,93 +830,30 @@ fn overview(out: &mut Vec<Draw>, art: &Art, game: &Game, save: &Save, win: Vec2,
     }
 }
 
-// ------------------------------------------------------------- меню и ёлка
+// ------------------------------------------------------------------ меню
 
-/// Место k-й игрушки на ёлке (в долях высоты дерева от его середины).
-fn toy(k: usize) -> Vec2 {
-    let n = LEVELS as f32;
-    let q = (k as f32 + 0.5) / n;
-    // Снизу вверх, и чем выше, тем теснее.
-    let y = 0.37 - 0.70 * (1.0 - (1.0 - q).powf(0.62)) / 1.0;
-    let half = 0.27 * ((y + 0.41) / 0.78).clamp(0.0, 1.0);
-    let x = ((k as f32 * 0.618_034).fract() * 2.0 - 1.0) * half;
-    Vec2::new(x, -y)
-}
-
-fn backdrop(out: &mut Vec<Draw>, art: &Art, save: &Save, win: Vec2, t: f32, menu: bool) {
+fn backdrop(out: &mut Vec<Draw>, art: &Art, win: Vec2, t: f32, menu: bool) {
     let ids = &art.ids;
     let k = (win.x / 1600.0).max(win.y / 900.0);
     let dim = if menu { 1.0 } else { 0.45 };
     let flat = |tex: Tex, pos: Vec2, z: f32, size: Vec2| Draw {
         tex, rect: None, pos, z, size, color: Color::srgb(dim, dim, dim), flip: false, rot: 0.0,
     };
-    if !save.badger_mode {
-        // Классический сочный HD-фон WinPlex 2002 Remastered!
-        out.push(flat(Tex::WinplexMenu, Vec2::ZERO, 0.0, Vec2::new(1600.0, 900.0) * k));
-        // Нежные плавающие световые искорки схемы на фоне.
-        for i in 0..28 {
-            let f = i as f32;
-            let speed = 0.02 + 0.03 * (f * 0.731).fract();
-            let y = (f * 0.377 + t * speed).fract();
-            let x = (f * 0.618 + 0.015 * (t * 0.5 + f).sin()).fract();
-            let pulse = 0.25 + 0.75 * ((t * 1.4 + f * 1.9).sin() * 0.5 + 0.5);
-            let size = win.y * (0.008 + 0.012 * (f * 0.517).fract());
-            let mut d = spr(ids.dot, Vec2::new((x - 0.5) * win.x, (0.5 - y) * win.y), 1.5, size);
-            d.color = if i % 2 == 0 {
-                Color::srgba(0.25, 0.95, 0.75, 0.28 * pulse * dim)
-            } else {
-                Color::srgba(0.35, 0.78, 1.0, 0.28 * pulse * dim)
-            };
-            out.push(d);
-        }
-        return;
-    }
-    out.push(flat(Tex::Menu, Vec2::ZERO, 0.0, Vec2::new(1600.0, 900.0) * k));
-    let high = win.y * 0.86;
-    let c = Vec2::new(win.x * 0.02, -win.y * 0.03);
-    out.push(flat(Tex::Tree, c, 1.0, Vec2::new(high * 560.0 / 760.0, high)));
-    for n in 0..LEVELS {
-        if save.stars[n] & DONE == 0 {
-            continue;
-        }
-        let p = c + toy(n) * high;
-        let hue = [8.0, 42.0, 205.0, 330.0, 280.0][n % 5];
-        let mut b = spr(ids.ball, p, 1.2 + n as f32 * 0.001, high * 0.052);
-        b.color = Color::hsl(hue, 0.85, 0.62 * dim + 0.05);
-        b.rot = 0.05 * (t * 1.3 + n as f32).sin();
-        out.push(b);
-        let mut g = spr(ids.glow, p, 1.15, high * 0.13);
-        g.color = Color::hsla(hue, 0.9, 0.7, (0.22 + 0.2 * (t * 2.0 + n as f32 * 1.7).sin()) * dim);
-        out.push(g);
-        if save.stars[n] & GIFT != 0 {
-            // Найденные подарки складываются под ёлкой.
-            let i = n as f32;
-            let deep = (i * 0.37).fract();
-            let g = c + Vec2::new(((i * 0.618).fract() - 0.5) * 0.66, -0.45 - 0.045 * deep) * high;
-            let mut d = spr(ids.present, g, 1.3 + deep * 0.05, high * 0.062);
-            d.color = Color::hsl((n * 67 % 360) as f32, 0.75, 0.64 * dim);
-            out.push(d);
-        }
-    }
-    let top = c + Vec2::new(0.0, 0.432) * high;
-    let all = save.done() == LEVELS;
-    let mut g = spr(ids.glow, top, 1.3, high * if all { 0.4 } else { 0.0 });
-    g.color = Color::srgba(1.0, 0.85, 0.4, 0.6 * dim);
-    out.push(g);
-    let mut s = spr(if all { ids.star } else { ids.staroff }, top, 1.4, high * 0.085);
-    s.color = Color::srgb(dim, dim, dim);
-    out.push(s);
-
-    for i in 0..90 {
-        // Снегопад без всякой памяти: место снежинки — функция времени.
+    out.push(flat(Tex::ClassicMenu, Vec2::ZERO, 0.0, Vec2::new(1600.0, 900.0) * k));
+    // Нежные плавающие световые искорки схемы на фоне.
+    for i in 0..28 {
         let f = i as f32;
-        let speed = 0.03 + 0.05 * (f * 0.731).fract();
+        let speed = 0.02 + 0.03 * (f * 0.731).fract();
         let y = (f * 0.377 + t * speed).fract();
-        let x = (f * 0.618 + 0.02 * (t * 0.6 + f).sin()).fract();
-        let size = win.y * (0.012 + 0.02 * (f * 0.517).fract());
-        let mut d = spr(if i % 3 == 0 { ids.flake } else { ids.dot }, Vec2::new((x - 0.5) * win.x, (0.52 - y * 1.04) * win.y), 2.0, size * if i % 3 == 0 { 1.0 } else { 0.35 });
-        d.color = Color::srgba(1.0, 1.0, 1.0, 0.8 * dim);
-        d.rot = t * 0.4 + f;
+        let x = (f * 0.618 + 0.015 * (t * 0.5 + f).sin()).fract();
+        let pulse = 0.25 + 0.75 * ((t * 1.4 + f * 1.9).sin() * 0.5 + 0.5);
+        let size = win.y * (0.008 + 0.012 * (f * 0.517).fract());
+        let mut d = spr(ids.dot, Vec2::new((x - 0.5) * win.x, (0.5 - y) * win.y), 1.5, size);
+        d.color = if i % 2 == 0 {
+            Color::srgba(0.25, 0.95, 0.75, 0.28 * pulse * dim)
+        } else {
+            Color::srgba(0.35, 0.78, 1.0, 0.28 * pulse * dim)
+        };
         out.push(d);
     }
 }
@@ -1193,7 +879,7 @@ fn particles(out: &mut Vec<Draw>, art: &Art, fx: &Fx, win: Vec2, playing: bool) 
         let (pos, scale, z) = if p.sky {
             (Vec2::new(p.pos.x, -p.pos.y) * win.y, win.y, 30.0)
         } else {
-            // Облачка снега — позади барсуков, чтобы не закрывать мордочки.
+            // Облачка пыли — позади игроков, чтобы не закрывать их.
             let z = if matches!(p.id, Id::Puff) { 3.6 } else { 6.0 };
             (Vec2::new(p.pos.x - fx.cam.x, fx.cam.y - p.pos.y) * fx.px, fx.px, z)
         };
@@ -1214,7 +900,7 @@ mod tests {
 
     fn sample_draw(x: f32, z: f32) -> Draw {
         Draw {
-            tex: Tex::Winplex,
+            tex: Tex::Classic,
             rect: None,
             pos: Vec2::new(x, 0.0),
             z,

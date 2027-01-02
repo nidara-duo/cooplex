@@ -1,4 +1,4 @@
-//! «Cooplex на двоих» — новогодняя игра про маму-барсучиху и сына-барсука.
+//! Cooplex — кооперативная головоломка-экшен.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod art;
@@ -32,7 +32,7 @@ fn main() {
     let windowed = demo.is_some() || std::env::var_os("COOPLEX_WINDOW").is_some();
     let (_, month, day, ..) = save::local_time();
     let holidays = (month == 12 && day == 31) || (month == 1 && day <= 8);
-    let title = "Cooplex на двоих";
+    let title = "Cooplex";
 
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {

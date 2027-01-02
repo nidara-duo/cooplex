@@ -1,4 +1,4 @@
-//! Core WinPlex game loop, state, physics simulation, and step-by-step debugger.
+//! Core Cooplex game loop, state, physics simulation, and step-by-step debugger.
 //!
 //! The logical tick interval defaults to `30` ms (`[30, 100]` ms at runtime, ~33.3 Hz).
 

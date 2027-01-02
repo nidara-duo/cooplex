@@ -29,7 +29,7 @@ pub fn step(state: &mut GameState, input: InputAction) -> Vec<GameEvent> {
 
     events
 
-    // TODO: Implement WinPlex sub-tick sprite engine (`4`/`8` ticks per cell).
+    // TODO: Implement Cooplex sub-tick sprite engine (`4`/`8` ticks per cell).
 }
 
 fn step_explosions_fuses_and_bugs(state: &mut GameState, events: &mut Vec<GameEvent>) {

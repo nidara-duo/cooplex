@@ -1,4 +1,4 @@
-//! Discovery and inventory of WinPlex game files and external media assets.
+//! Discovery and inventory of Cooplex game files and external media assets.
 
 use std::fs;
 use std::io;
@@ -57,7 +57,7 @@ impl GameAssets {
             ));
         }
 
-        let playlist = existing_file(root.join("WinPlex.m3u"));
+        let playlist = existing_file(root.join("cooplex.m3u"));
 
         let level_packs = collect_files(&root.join("Levels"), Some("levels."))?;
         let media_files = collect_files(&root.join("media"), None)?;

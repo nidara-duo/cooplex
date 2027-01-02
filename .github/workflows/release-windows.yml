@@ -92,10 +92,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $exe = Join-Path $PWD "target\$env:TARGET\release\cooplex.exe"
           $out = Join-Path $PWD 'dist'
-          $dir = Join-Path $out 'Cooplex на двоих'
+          $dir = Join-Path $out 'Cooplex'
           $assets = Join-Path $PWD 'crates\cooplex\assets'
           New-Item -ItemType Directory -Force (Join-Path $dir 'Уровни'), (Join-Path $dir 'Лицензии шрифтов') | Out-Null
-          Copy-Item $exe (Join-Path $dir 'Cooplex на двоих.exe') -Force
+          Copy-Item $exe (Join-Path $dir 'Cooplex.exe') -Force
           Copy-Item (Join-Path $assets 'письмо.txt') (Join-Path $dir 'письмо.txt') -Force
           Copy-Item (Join-Path $assets 'пример.txt') (Join-Path $dir 'Уровни\Пример.txt') -Force
           Copy-Item (Join-Path $assets 'fonts\*-OFL.txt') (Join-Path $dir 'Лицензии шрифтов') -Force

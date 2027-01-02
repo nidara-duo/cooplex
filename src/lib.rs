@@ -1,4 +1,4 @@
-//! Cooplex (WinPlex / Supaplex XXI Century) Rust core library.
+//! Cooplex classic core library.
 
 pub mod assets;
 pub mod form;

@@ -2,7 +2,7 @@
 name = "cooplex-art"
 version = "0.1.0"
 edition = "2024"
-description = "«Cooplex на двоих»: рисовальщик спрайтов (SDF-рендер на процессоре → atlas.png)"
+description = "Cooplex: генератор спрайтов, атласа и эффектов"
 
 [dependencies]
 png = "0.18"

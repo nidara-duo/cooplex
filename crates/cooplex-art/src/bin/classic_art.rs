@@ -1,4 +1,4 @@
-//! Собирает HD-атлас WinPlex 2002 Remastered (`crates/cooplex/assets/winplex/`):
+//! Собирает HD-атлас Cooplex (`crates/cooplex/assets/classic/`):
 //! - Нарезает и чистит HD-ремастеры из Nano Banana (`nb_png/`): стены, базу, RAM, железо,
 //!   зонк (8 кадров), выход `e`↔глобус (10), инфотрон (15), взрыв (8), доп. тайлы кампании, фон меню.
 //! - Дорисовывает в 4× суперсэмплированном 3D PBR SDF (в том же глянцевом стиле) колобков P1 (красный)
@@ -746,7 +746,7 @@ fn render_kolobok(size: usize, pose: KolobokPose) -> Img {
                 let skin = mat(body_hex, 0.90).mix(mat(body_dark, 0.65), pose.skull * 0.45);
                 let mut h: Hit = (body_d, skin);
 
-                // Впадина улыбки / рта (вычитается из сферы, внутри — яркий тёпло-оранжевый рот как в WinPlex).
+                // Впадина улыбки / рта (вычитается из сферы, внутри — яркий тёпло-оранжевый рот как в Cooplex).
                 let smile_curve = 0.088 * (q.0 / 0.30).powi(2) * (1.0 - pose.yawn) * (1.0 - pose.calm);
                 let my = -0.140 + smile_curve - 0.02 * pose.yawn;
                 let mw = 0.335 * (1.0 - 0.42 * pose.yawn) * (1.0 - 0.25 * pose.skull);
@@ -767,7 +767,7 @@ fn render_kolobok(size: usize, pose: KolobokPose) -> Img {
                     if cut > h.0 {
                         h = (cut, m_mat);
                     }
-                    // Белые блестящие квадратные зубки как у оригинального Колобка WinPlex!
+                    // Белые блестящие квадратные зубки как у оригинального Колобка Cooplex!
                     if pose.yawn < 0.75 {
                         let teeth_x: &[f32] = &[-0.188, -0.064, 0.064, 0.188];
                         for (ti, &tx) in teeth_x.iter().enumerate() {
@@ -901,7 +901,7 @@ fn port_slice(src: &Img, dir: char, enter: bool, step: usize) -> Img {
     (w, h, out)
 }
 
-/// 3D PBR Сник-Снак (золотисто-чёрное шипастое радиоактивное колесо WinPlex, 16 кадров).
+/// 3D PBR Сник-Снак (золотисто-чёрное шипастое радиоактивное колесо Cooplex, 16 кадров).
 fn render_sniksnak(size: usize, frame: usize) -> Img {
     let angle = frame as f32 / 16.0 * TAU;
     render_pbr(size, 4, move |p| {
@@ -949,7 +949,7 @@ fn render_sniksnak(size: usize, frame: usize) -> Img {
     })
 }
 
-/// 3D PBR дискета WinPlex с логотипом Windows (зелёная / жёлтая / красная + горящая).
+/// 3D PBR дискета Cooplex с логотипом Windows (зелёная / жёлтая / красная + горящая).
 fn render_floppy(size: usize, label_hex: u32, lit_phase: Option<f32>) -> Img {
     let mut img = render_pbr(size, 4, move |p| {
         // Корпус дискеты 3.5" со скошенным правым верхним углом.
@@ -1032,7 +1032,7 @@ fn render_floppy(size: usize, label_hex: u32, lit_phase: Option<f32>) -> Img {
     img
 }
 
-/// 3D PBR порты WinPlex: стальные фланцы + красно-золотая ребристая труба + синяя стрелка/полоса.
+/// 3D PBR порты Cooplex: стальные фланцы + красно-золотая ребристая труба + синяя стрелка/полоса.
 #[derive(Clone, Copy)]
 enum PortKind {
     Right,
@@ -1054,7 +1054,7 @@ fn render_port(size: usize, kind: PortKind) -> Img {
 
         match kind {
             PortKind::Cross | PortKind::Hole(_) => {
-                // 4 стальных фланца по краям (как на портах WinPlex) + вогнутая красно-золотая ребристая воронка!
+                // 4 стальных фланца по краям (как на портах Cooplex) + вогнутая красно-золотая ребристая воронка!
                 let fl = boxr(p, V(-0.435, 0.0, 0.02), V(0.055, 0.43, 0.15), 0.02);
                 let fr = boxr(p, V(0.435, 0.0, 0.02), V(0.055, 0.43, 0.15), 0.02);
                 let ft = boxr(p, V(0.0, 0.435, 0.02), V(0.43, 0.055, 0.15), 0.02);
@@ -1179,9 +1179,9 @@ fn main() {
             r"C:\Users\Utochken\.gemini\antigravity-cli\brain\d366bd3f-e95c-4f4b-80b9-f5d5971fbd1c\scratch\nb_png".into()
         }),
     );
-    let out_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cooplex/assets/winplex");
+    let out_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cooplex/assets/classic");
     let icon_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cooplex/assets/icon.ico");
-    let preview_path = nb_dir.parent().unwrap().join("winplex_hd_preview.png");
+    let preview_path = nb_dir.parent().unwrap().join("cooplex_hd_preview.png");
     std::fs::create_dir_all(&out_dir).unwrap();
 
     println!("Загружаем HD-листы Nano Banana из {}...", nb_dir.display());
@@ -1192,12 +1192,12 @@ fn main() {
     let info_sheet = load_png(&nb_dir.join("infotron.png"));
     let boom_sheet = load_png(&nb_dir.join("explosion.png"));
     let extras_sheet = load_png(&nb_dir.join("campaign_extras.png"));
-    let menu_src = load_png(&nb_dir.join("winplex_menu.png"));
+    let menu_src = load_png(&nb_dir.join("cooplex_menu.png"));
 
     // Сохраняем фон меню 1600x900
     let menu_hd = resize(&menu_src, 1600, 900);
     save_png(&out_dir.join("menu.png"), menu_hd.0, menu_hd.1, &menu_hd.2);
-    println!("Сохранён winplex/menu.png (1600x900)");
+    println!("Сохранён classic/menu.png (1600x900)");
 
     // Точные координаты 3x3 блоков в blocks1.png и blocks2.png (измерены скриптом).
     let b1_cols = [(24, 294), (365, 294), (706, 294)];

@@ -1,0 +1,12 @@
+puff
+glow
+ring
+flake
+bit
+dot
+star
+staroff
+heart
+smile
+alert
+snowball

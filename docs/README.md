@@ -1,6 +1,6 @@
 # Cooplex — Документация спецификации и план реализации (Rust + Bevy)
 
-**Cooplex** — чистая реализация классической головоломки-экшена **WinPlex (Supaplex XXI Century)** 1:1 на **Rust + Bevy** с киллер-фичей: **синхронным онлайн-кооперативом для двух равноправных Мёрфи** на классических картах `60 × 24`.
+**Cooplex** — чистая реализация классической головоломки-экшена 1:1 на **Rust + Bevy** с киллер-фичей: **синхронным онлайн-кооперативом для двух равноправных Мёрфи** на классических картах `60 × 24`.
 
 ---
 
@@ -10,7 +10,7 @@
 |---|---|
 | [game-mechanics-spec.md](game-mechanics-spec.md) | Полные правила симуляции: сетка `60×24`, `32×32` px, `30..100` мс тик, суб-тиковые движения, 4-слотовый буфер ввода, гравитация, 8-тиковая дуга скатывания, двойное скатывание, каскады, взрывы `3×3`, ИИ `SnikSnak`/`Electron`, `Bug`, порты, дискеты, `GameEvent`. |
 | [level-format.md](level-format.md) | Бинарные форматы `levels.dat` / `.d01..d98` (`1 536` Б, строгие флаги), `.mpx`, таблица всех `41+` тайлов, база рекордов `score.dat` (DBaseIV DBF) и `profiles.json`, `cooplex.toml`, ключи CLI. |
-| [assets-and-audio.md](assets-and-audio.md) | Полный реестр всех `99` основных спрайтов, `40` тайлов миникарты `8×8`, баннера меню, `17` звуковых слотов, правил переопределения `Wav/*.wav` / `.wps`, плейлиста `WinPlex.m3u` / `media/`, MIDI и fallback-рендера. |
+| [assets-and-audio.md](assets-and-audio.md) | Полный реестр всех `99` основных спрайтов, `40` тайлов миникарты `8×8`, баннера меню, `17` звуковых слотов, правил переопределения `Wav/*.wav` / `.wps`, плейлиста `cooplex.m3u` / `media/`, MIDI и fallback-рендера. |
 | [ui-and-screens.md](ui-and-screens.md) | Конечный автомат экранов (`MainMenu`, `CoopLobby`, `Gameplay`, `About`, `Help`), 4 видеорежима, алгоритм камеры и `Shift`-панорамирования, правая HUD-панель `64` px, карточка уровня, миникарта `Tab`, пауза `P`/`Esc`, правило разблокировки (пропуск до 3 уровней), консоль `~`, таблица управления. |
 | [architecture.md](architecture.md) | Архитектура Cargo workspace (`cooplex-formats`, `cooplex-core`, `cooplex-net`, `cooplex-relay`, `cooplex-bevy`, `cooplex-cli`), побитовый детерминизм (`i32` пиксели и милликадры), Z-слои Bevy, стратегия тестирования. |
 | [coop-multiplayer.md](coop-multiplayer.md) | Синхронный онлайн-кооператив для 2 Мёрфи: подключение по 6-символьному коду комнаты, детерминированный спавн 2-го Мёрфи, арбитраж конфликтов, общие инфотроны/красные дискеты, правила выхода (`BothPlayers`/`AnyPlayer`), общая смерть, протокол Input-Delay Lockstep + Rollback + `CRC32` + `StateSnapshot`, релей-сервер `cooplex-relay`. |
@@ -24,7 +24,7 @@
 ### Этап 0 — Организация Workspace и `cooplex-formats`
 - **Задачи**:
   - Настроить Cargo workspace со структурой из [architecture.md](architecture.md).
-  - Реализовать в `cooplex-formats`: парсер `levels.dat`/`.dXX` (`Floor(len/1536)`, строгие флаги `gravity == 1`, `freeze_zonks == 2`, спецпорты `== 1`/`== 2`), парсер `.mpx`, парсер/писатель/слияние `score.dat` (DBaseIV DBF CP1251), `profiles.json`, `cooplex.toml`, `WinPlex.m3u`, загрузчик `assets/manifest.toml`.
+  - Реализовать в `cooplex-formats`: парсер `levels.dat`/`.dXX` (`Floor(len/1536)`, строгие флаги `gravity == 1`, `freeze_zonks == 2`, спецпорты `== 1`/`== 2`), парсер `.mpx`, парсер/писатель/слияние `score.dat` (DBaseIV DBF CP1251), `profiles.json`, `cooplex.toml`, `cooplex.m3u`, загрузчик `assets/manifest.toml`.
 - **Критерии приёмки (DoD)**:
   - Все 22 классических пакета (`2 442` уровня, включая `levels.d93` с 1 440 хвостовыми байтами и ASCII-уровни `d77`/`d78` №111) парсятся без ошибок.
   - Round-trip тест чтения/записи `score.dat` и слияния `/addscore` проходит на 100%.
@@ -49,7 +49,7 @@
   - Подключить `AssetsPlugin` (загрузка `assets/sprites/`, `assets/minimap/`, `assets/banner/`, шрифтов + процедурный fallback при отсутствии PNG).
   - Реализовать `SimPlugin` с настраиваемым `SimClock` (`30..100` мс) и суб-кадровой визуальной интерполяцией (`alpha`).
   - Реализовать `RenderPlugin`: точный рендер всех 32×32 спрайтов с `nearest`-фильтрацией, Z-слоями, `KolobocTOut*`, `radio`, точной камерой с мёртвой зоной `cam_margin` (`160/192/256/320`) и ручным панорамированием `Shift+Стрелки`.
-  - Реализовать `AudioPlugin`: 17 звуковых слотов с приоритетом `Wav/*.wav` → `.wps` → базовые WAV, плюс фоновую музыку (`WinPlex.m3u` / `media/`, MIDI через `rustysynth` + OGG/WAV/MP3, случайный трек на старт, пауза вместе с игрой).
+  - Реализовать `AudioPlugin`: 17 звуковых слотов с приоритетом `Wav/*.wav` → `.wps` → базовые WAV, плюс фоновую музыку (`cooplex.m3u` / `media/`, MIDI через `rustysynth` + OGG/WAV/MP3, случайный трек на старт, пауза вместе с игрой).
 - **Критерии приёмки (DoD)**:
   - Уровни из `levels.dat` плавно играются в окне и полноэкранном режиме (`Alt+Enter`, `Ctrl+1..4`), все анимации и звуки совпадают со спецификацией.
 

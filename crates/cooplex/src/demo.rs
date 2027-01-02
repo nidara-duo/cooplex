@@ -9,7 +9,6 @@ use crate::campaign;
 use crate::classic::Pack;
 use crate::game::{Game, LevelId};
 use crate::net::Net;
-use crate::save::{Save, LEVELS};
 use crate::ui::{Overlay, Screen, Ui};
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{save_to_disk, Screenshot};
@@ -40,7 +39,6 @@ pub fn run(
     mut demo: ResMut<Demo>,
     mut game: ResMut<Game>,
     mut ui: ResMut<Ui>,
-    mut save: ResMut<Save>,
     mut net: ResMut<Net>,
     pack: Res<Pack>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
@@ -76,17 +74,6 @@ pub fn run(
         demo.left = 1.0;
         match part[0] {
             "menu" => ui.go(Screen::Menu),
-            "badger" => {
-                save.badger_mode = num(1) != 0;
-                ui.go(Screen::Menu);
-            }
-            // Ёлка, на которой пройдено N уровней.
-            "tree" => {
-                for n in 0..num(1).min(LEVELS) {
-                    save.stars[n] = 7;
-                }
-                ui.go(Screen::Menu);
-            }
             "key" => {
                 let all = [
                     ("Escape", KeyCode::Escape), ("Enter", KeyCode::Enter), ("Tab", KeyCode::Tab), ("Back", KeyCode::Backspace),
@@ -108,7 +95,7 @@ pub fn run(
                 (ui.set, ui.page) = (num(1) - 1, 0);
                 ui.go(Screen::Live);
             }
-            // live:N:S — уровень WinPlex; ходы из COOPLEX_LIVE (r, l, u, d — шаг, точка — подождать).
+            // live:N:S — классический уровень; ходы из COOPLEX_LIVE (r, l, u, d — шаг, точка — подождать).
             "live" | "livemap" | "livepair" | "livehost" => {
                 if part[0] == "livehost" {
                     net.host();
@@ -167,12 +154,12 @@ pub fn run(
     let path = format!("{}/{:02}-{}.png", demo.dir, demo.at, scene.replace(':', "-"));
     let w = game.world.as_ref();
     println!(
-        "{scene}: экран {:?}/{:?}, тик {}, мандаринов {}, второй игрок {}, связь {} «{}», карта {}, сумма {:x}",
+        "{scene}: экран {:?}/{:?}, тик {}, инфотронов {}, второй игрок {}, связь {} «{}», карта {}, сумма {:x}",
         ui.screen, ui.overlay, w.map_or(0, |w| w.tick), w.map_or(0, |w| w.got), w.is_some_and(|w| w.players[1].joined),
         net.connected, net.status, game.map, w.map_or(0, |w| w.checksum()),
     );
     if let Some(g) = &game.live {
-        println!("   WinPlex: тик {}, собрано {} из {}, {:?}, мама {:?}, гость {:?}, сумма {:x}, расхождений {}",
+        println!("   Classic: тик {}, собрано {} из {}, {:?}, игрок1 {:?}, гость {:?}, сумма {:x}, расхождений {}",
             g.w.tick, g.w.got, g.w.need, g.w.status, (g.w.players[0].x, g.w.players[0].y),
             g.w.players[1].alive.then_some((g.w.players[1].x, g.w.players[1].y)), g.w.checksum(), game.resyncs);
     }

@@ -1,13 +1,13 @@
-//! Classic Supaplex / WinPlex `.dat` and `.dXX` level pack parser.
+//! Cooplex classic `.dat` and `.dXX` level pack parser.
 
 use std::error::Error;
 use std::fmt;
 use std::fs;
 use std::path::Path;
 
-/// Number of columns in a Supaplex / WinPlex level grid.
+/// Number of columns in a Cooplex classic level grid.
 pub const LEVEL_WIDTH: usize = 60;
-/// Number of rows in a Supaplex / WinPlex level grid.
+/// Number of rows in a Cooplex classic level grid.
 pub const LEVEL_HEIGHT: usize = 24;
 /// Total number of tile cells per level (`60 * 24 = 1440`).
 pub const GRID_SIZE: usize = LEVEL_WIDTH * LEVEL_HEIGHT;
@@ -51,7 +51,7 @@ impl From<std::io::Error> for LevelError {
     }
 }
 
-/// Playfield cell types used in Supaplex / WinPlex level grids.
+/// Playfield cell types used in Cooplex classic level grids.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tile {
     Empty,
@@ -307,7 +307,7 @@ pub struct SpecialPort {
     pub raw_pos: u16,
 }
 
-/// A single parsed 1,536-byte Supaplex / WinPlex level.
+/// A single parsed 1,536-byte Cooplex classic level.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Level {
     /// 1-based index of the level inside its pack.
@@ -356,7 +356,7 @@ impl Level {
         let mut special_ports = Vec::with_capacity(sp_count);
         for i in 0..sp_count {
             let base = 1472 + i * 6;
-            // Classic Supaplex stores a 16-bit big-endian byte offset into a
+            // The classic format stores a 16-bit big-endian byte offset into a
             // 2-byte-per-cell playfield buffer, so dividing by 2 yields the cell index.
             let raw_pos = u16::from_be_bytes([record[base], record[base + 1]]);
             let cell_idx = usize::from(raw_pos / 2);
@@ -412,7 +412,7 @@ impl Level {
 
     /// Returns how many infotrons must be collected to open the exit.
     ///
-    /// A stored value of `0` in Supaplex level headers means all infotrons
+    /// A stored value of `0` in classic level headers means all infotrons
     /// currently present in the level must be collected.
     pub fn effective_infotrons_needed(&self) -> usize {
         if self.infotrons_needed == 0 {

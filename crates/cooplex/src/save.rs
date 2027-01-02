@@ -1,11 +1,11 @@
-//! Сохранение: простой текстовый файл `%APPDATA%\Cooplex на двоих\save.txt`.
+//! Сохранение: простой текстовый файл `%APPDATA%\Cooplex\save.txt`.
 
 use bevy::prelude::*;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 pub const LEVELS: usize = 50;
-/// Биты звёзд уровня: пройден, собраны все мандарины, найден подарок.
+/// Биты звёзд уровня: пройден, собраны все инфотроны, найден золотой бонус.
 pub const DONE: u8 = 1;
 pub const ALL: u8 = 2;
 pub const GIFT: u8 = 4;
@@ -28,12 +28,10 @@ pub struct Save {
     pub door_open: bool,
     /// Код, по которому ходим в гости.
     pub friend: String,
-    /// Пройденные уровни WinPlex: набор → номер уровня → лучшее время в тиках.
+    /// Пройденные классические уровни: набор → номер уровня → лучшее время в тиках.
     pub live: BTreeMap<String, BTreeMap<usize, u32>>,
     /// Где остановились: набор и номер уровня.
     pub live_at: Option<(String, usize)>,
-    /// Пасхалка «Режим барсука»: возвращает новогодний барсучий стиль вместо классического WinPlex HD.
-    pub badger_mode: bool,
     /// Личный ключ этого компьютера: из него получается постоянный код для гостя.
     pub key: [u8; 32],
 }
@@ -55,7 +53,6 @@ impl Default for Save {
             friend: String::new(),
             live: BTreeMap::new(),
             live_at: None,
-            badger_mode: false,
             key: [0; 32],
         }
     }
@@ -64,7 +61,7 @@ impl Default for Save {
 fn path() -> PathBuf {
     let base = std::env::var_os("COOPLEX_SAVE_DIR")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("Cooplex на двоих")))
+        .or_else(|| std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("Cooplex")))
         .unwrap_or_else(|| PathBuf::from("."));
     base.join("save.txt")
 }
@@ -104,7 +101,6 @@ impl Save {
                 "daily_total" => s.daily_total = num(),
                 "letter_seen" => s.letter_seen = v == "1",
                 "door_open" => s.door_open = v == "1",
-                "badger_mode" => s.badger_mode = v == "1",
                 "friend" => s.friend = v.to_string(),
                 "live_at" => s.live_at = v.rsplit_once(':').and_then(|(f, n)| Some((f.to_string(), n.parse().ok()?))),
                 _ if k.starts_with("live:") => {
@@ -132,9 +128,9 @@ impl Save {
             live += &format!("live:{f}={}\n", done.join(","));
         }
         live + &format!(
-            "stars={stars}\nbest={}\nspeed={}\nzoom={}\nmusic={}\nsound={}\nfullscreen={}\ndaily_day={}\ndaily_total={}\nletter_seen={}\ndoor_open={}\nbadger_mode={}\nfriend={}\nkey={}\n",
+            "stars={stars}\nbest={}\nspeed={}\nzoom={}\nmusic={}\nsound={}\nfullscreen={}\ndaily_day={}\ndaily_total={}\nletter_seen={}\ndoor_open={}\nfriend={}\nkey={}\n",
             best.join(","), self.speed, self.zoom, self.music, self.sound, b(self.fullscreen),
-            self.daily_day, self.daily_total, b(self.letter_seen), b(self.door_open), b(self.badger_mode), self.friend,
+            self.daily_day, self.daily_total, b(self.letter_seen), b(self.door_open), self.friend,
             hex(&self.key),
         )
     }
@@ -229,7 +225,6 @@ mod tests {
         s.friend = "abc".into();
         s.key = [0xab; 32];
         s.fullscreen = false;
-        s.badger_mode = true;
         s.live.entry("levels.d01".into()).or_default().insert(4, 900);
         s.live.entry("levels.d01".into()).or_default().insert(110, 55);
         s.live_at = Some(("levels.d01".into(), 5));

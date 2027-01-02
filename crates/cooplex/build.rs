@@ -7,8 +7,8 @@ fn main() {
     if std::env::var("CARGO_CFG_WINDOWS").is_ok() {
         let mut r = winresource::WindowsResource::new();
         r.set_icon("assets/icon.ico");
-        r.set("ProductName", "Cooplex на двоих");
-        r.set("FileDescription", "Cooplex на двоих");
+        r.set("ProductName", "Cooplex");
+        r.set("FileDescription", "Cooplex");
         if let Err(e) = r.compile() {
             // Без значка игра работает так же — не повод останавливать сборку.
             println!("cargo:warning=значок не добавлен: {e}");

@@ -2,11 +2,11 @@
 name = "cooplex"
 version = "0.1.0"
 edition = "2024"
-description = "«Cooplex на двоих»: новогодняя игра-головоломка для двоих на Bevy"
+description = "Cooplex — кооперативная головоломка-экшен на Bevy"
 
 [dependencies]
 cooplex-core = { path = "../cooplex-core" }
-winplex = { path = "../.." }
+cooplex-classic = { path = "../.." }
 bevy = { version = "0.20.1", default-features = false, features = ["2d", "ui", "audio", "wav", "png", "system_clipboard"] }
 iroh = "1.7"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "io-util"] }

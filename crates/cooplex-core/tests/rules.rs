@@ -201,7 +201,7 @@ fn guest_joins_dies_without_harm_and_comes_back() {
 }
 
 #[test]
-fn badgers_swap_places_in_a_narrow_tunnel() {
+fn players_swap_places_in_a_narrow_tunnel() {
     let mut w = world("######\n#@ .E#\n######");
     w.step([Input::default(), Input::default().join(true)]);
     let (a, b) = (w.players[0].x, w.players[1].x);

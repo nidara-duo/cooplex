@@ -1,4 +1,4 @@
-//! Музыка в формате MIDI: её играет сам Windows, как и в WinPlex. Другие системы молчат.
+//! Музыка в формате MIDI: её играет сам Windows. Другие системы молчат.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};

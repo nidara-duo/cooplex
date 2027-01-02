@@ -1,4 +1,4 @@
-//! WinPlex (Supaplex XXI Century) Rust skeleton CLI and agent debugger.
+//! Cooplex Classic CLI and agent debugger.
 
 use std::env;
 use std::fs;
@@ -6,12 +6,12 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process;
 
-use winplex::assets::GameAssets;
-use winplex::game::debug::{
+use cooplex_classic::assets::GameAssets;
+use cooplex_classic::game::debug::{
     level_from_ascii, parse_move_sequence, OutputFormat, TraceSession, ViewWindow,
 };
-use winplex::game::{step, GameState, GameStatus, InputAction};
-use winplex::level::{Level, LevelPack, LEVEL_HEIGHT, LEVEL_WIDTH};
+use cooplex_classic::game::{step, GameState, GameStatus, InputAction};
+use cooplex_classic::level::{Level, LevelPack, LEVEL_HEIGHT, LEVEL_WIDTH};
 
 #[derive(Debug, Clone, Copy)]
 enum ViewMode {
@@ -127,7 +127,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 fn require_arg<'a>(args: &'a [String], idx: usize, usage: &str) -> Result<&'a str, String> {
     args.get(idx)
         .map(String::as_str)
-        .ok_or_else(|| format!("missing argument; usage: winplex {usage}"))
+        .ok_or_else(|| format!("missing argument; usage: cooplex-classic {usage}"))
 }
 
 fn parse_moves_and_options(rest: &[String]) -> Result<(&str, TraceOptions), String> {
@@ -185,15 +185,15 @@ fn parse_trace_options(args: &[String]) -> Result<TraceOptions, String> {
 
 fn print_usage() {
     println!(
-        "WinPlex Rust CLI & Agent Debugger\n\
+        "Cooplex Classic CLI & Agent Debugger\n\
          Usage:\n  \
-           winplex inventory [game_dir]\n  \
-           winplex levels <pack_path>\n  \
-           winplex show <pack_path> <level_1based>\n  \
-           winplex sim <pack_path> <level_1based> [moves]\n  \
-           winplex trace <pack_path> <level_1based> [moves] [--format text|json] [--out <file>] [--window x,y,w,h | --around <radius>]\n  \
-           winplex sandbox <ascii_file> [moves] [--format text|json] [--out <file>] [--window x,y,w,h | --around <radius>]\n  \
-           winplex repl <pack_path> <level_1based> [--format text|json] [--around <radius>]\n\n\
+           cooplex-classic inventory [game_dir]\n  \
+           cooplex-classic levels <pack_path>\n  \
+           cooplex-classic show <pack_path> <level_1based>\n  \
+           cooplex-classic sim <pack_path> <level_1based> [moves]\n  \
+           cooplex-classic trace <pack_path> <level_1based> [moves] [--format text|json] [--out <file>] [--window x,y,w,h | --around <radius>]\n  \
+           cooplex-classic sandbox <ascii_file> [moves] [--format text|json] [--out <file>] [--window x,y,w,h | --around <radius>]\n  \
+           cooplex-classic repl <pack_path> <level_1based> [--format text|json] [--around <radius>]\n\n\
          Move chars (`sim`, `trace`, `sandbox`, `repl`):\n  \
            u/d/l/r (move), U/D/L/R (snap), b (drop red disk), ./_ (wait); supports repeat prefixes like `3r` or `5.`"
     );
@@ -202,13 +202,13 @@ fn print_usage() {
 fn cmd_inventory(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let assets = GameAssets::discover(dir)?;
     let inv = assets.inventory()?;
-    println!("WinPlex root: {}", inv.root.display());
+    println!("Cooplex data root: {}", inv.root.display());
     println!(
         "  Level packs ({})      : {}",
         inv.level_pack_names.len(),
         inv.level_pack_names.join(", ")
     );
-    println!("  WinPlex.m3u entries   : {:?}", inv.playlist_entries);
+    println!("  cooplex.m3u entries   : {:?}", inv.playlist_entries);
     println!("  media/ files          : {:?}", inv.media_file_names);
     println!("  Wav/ files            : {:?}", inv.wav_file_names);
     println!(
@@ -317,7 +317,7 @@ fn run_trace(
             // Re-render window centered on Murphy's updated coordinates while keeping diff & events.
             let mut r = report;
             r.window = resolved_win;
-            r.rows = winplex::game::debug::render_window(session.state(), resolved_win);
+            r.rows = cooplex_classic::game::debug::render_window(session.state(), resolved_win);
             r
         } else {
             report
@@ -480,12 +480,12 @@ fn cmd_repl(
 fn recenter_if_needed(
     session: &TraceSession,
     view: ViewMode,
-    mut report: winplex::game::debug::TickReport,
-) -> winplex::game::debug::TickReport {
+    mut report: cooplex_classic::game::debug::TickReport,
+) -> cooplex_classic::game::debug::TickReport {
     let win = view.resolve(session.state());
     if win != report.window {
         report.window = win;
-        report.rows = winplex::game::debug::render_window(session.state(), win);
+        report.rows = cooplex_classic::game::debug::render_window(session.state(), win);
     }
     report
 }

@@ -2,6 +2,6 @@
 name = "cooplex-core"
 version = "0.1.0"
 edition = "2024"
-description = "«Cooplex на двоих»: правила игры, уровни, генератор и бот-проверяльщик (без графики)"
+description = "Cooplex: правила кампании, уровни, генератор и бот-проверяльщик (без графики)"
 
 [dependencies]
