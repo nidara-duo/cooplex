@@ -121,7 +121,7 @@ jobs:
         with:
           name: cooplex-windows-x64-${{ steps.profile.outputs.selected }}
           path: dist/${{ env.ZIP_NAME }}
-          if-no-files-needed: error
+          if-no-files-found: error
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
@@ -130,6 +130,6 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
           name: Cooplex ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }} (Windows x64)
           draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
-          prerelease: ${{ (github.event_name == 'workflow_dispatch' && inputs.prerelease) || github.event_name != 'workflow_dispatch' }}
+          prerelease: ${{ (github.event_name == 'workflow_dispatch' && inputs.prerelease) || (startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-')) }}
           generate_release_notes: true
           files: dist/${{ env.ZIP_NAME }}
