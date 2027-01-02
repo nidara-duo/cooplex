@@ -321,16 +321,8 @@ pub fn render(
     }
     particles(&mut out, &art, &fx, win, playing);
 
-    while pool.0.len() < out.len() {
-        pool.0.push(commands.spawn((Sprite::default(), Transform::default(), Visibility::Hidden)).id());
-    }
-    for (i, e) in pool.0.iter().enumerate() {
-        let Ok((mut s, mut tr, mut vis)) = sprites.get_mut(*e) else { continue };
-        let Some(d) = out.get(i) else {
-            vis.set_if_neq(Visibility::Hidden);
-            continue;
-        };
-        s.image = match d.tex {
+    sync_pool(&mut commands, &out, &mut pool, &mut sprites, |tex| {
+        match tex {
             Tex::Winplex => &art.winplex.atlas,
             Tex::WinplexMap => &art.winplex.map,
             Tex::WinplexMenu => &art.winplex.menu,
@@ -340,14 +332,55 @@ pub fn render(
             Tex::Menu => &art.menu,
             Tex::Wall => &art.wall,
         }
-        .clone();
-        s.rect = d.rect;
-        s.custom_size = Some(d.size);
-        s.color = d.color;
-        s.flip_x = d.flip;
-        // Чуть разные z, чтобы порядок не «мигал» от кадра к кадру.
-        *tr = Transform::from_xyz(d.pos.x, d.pos.y, d.z + i as f32 * 1e-5).with_rotation(Quat::from_rotation_z(d.rot));
-        vis.set_if_neq(Visibility::Inherited);
+        .clone()
+    });
+}
+
+fn draw_to_components(tex: &impl Fn(Tex) -> Handle<Image>, i: usize, d: &Draw) -> (Sprite, Transform) {
+    let sprite = Sprite {
+        image: tex(d.tex),
+        rect: d.rect,
+        custom_size: Some(d.size),
+        color: d.color,
+        flip_x: d.flip,
+        ..default()
+    };
+    // Чуть разные z, чтобы порядок не «мигал» от кадра к кадру.
+    let transform = Transform::from_xyz(d.pos.x, d.pos.y, d.z + i as f32 * 1e-5)
+        .with_rotation(Quat::from_rotation_z(d.rot));
+    (sprite, transform)
+}
+
+fn sync_pool(
+    commands: &mut Commands,
+    out: &[Draw],
+    pool: &mut Pool,
+    sprites: &mut Query<(&mut Sprite, &mut Transform, &mut Visibility), Without<Camera>>,
+    tex: impl Fn(Tex) -> Handle<Image>,
+) {
+    let existing = pool.0.len();
+    for (i, d) in out.iter().enumerate() {
+        let (sprite, transform) = draw_to_components(&tex, i, d);
+        if let Some(&e) = pool.0.get(i) {
+            if let Ok((mut s, mut tr, mut vis)) = sprites.get_mut(e) {
+                *s = sprite;
+                *tr = transform;
+                vis.set_if_neq(Visibility::Inherited);
+            } else {
+                commands.entity(e).insert((sprite, transform, Visibility::Inherited));
+            }
+        } else {
+            // Спавним сразу с готовыми Sprite/Transform/Visibility, чтобы не терять кадр
+            // при росте пула (иначе хвост `out`, включая игрока, пропадал на 1 кадр).
+            pool.0.push(commands.spawn((sprite, transform, Visibility::Inherited)).id());
+        }
+    }
+    for &e in pool.0.iter().skip(out.len()).take(existing.saturating_sub(out.len())) {
+        if let Ok((_, _, mut vis)) = sprites.get_mut(e) {
+            vis.set_if_neq(Visibility::Hidden);
+        } else {
+            commands.entity(e).insert(Visibility::Hidden);
+        }
     }
 }
 
@@ -1170,5 +1203,79 @@ fn particles(out: &mut Vec<Draw>, art: &Art, fx: &Fx, win: Vec2, playing: bool) 
         d.rot = p.rot;
         d.color = Color::LinearRgba(p.color).with_alpha(fade);
         out.push(d);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::ecs::system::SystemState;
+    use bevy::ecs::world::World as EcsWorld;
+
+    fn sample_draw(x: f32, z: f32) -> Draw {
+        Draw {
+            tex: Tex::Winplex,
+            rect: None,
+            pos: Vec2::new(x, 0.0),
+            z,
+            size: Vec2::splat(32.0),
+            color: Color::WHITE,
+            flip: false,
+            rot: 0.0,
+        }
+    }
+
+    #[test]
+    fn pool_growth_renders_tail_sprites_on_same_frame() {
+        let mut world = EcsWorld::new();
+        let mut pool = Pool::default();
+        let mut state = SystemState::<(
+            Commands,
+            Query<(&mut Sprite, &mut Transform, &mut Visibility), Without<Camera>>,
+        )>::new(&mut world);
+
+        // 1. Первоначальное заполнение: все 3 спрайта (включая хвост) видны сразу после apply.
+        let frame1 = [sample_draw(1.0, 0.0), sample_draw(2.0, 2.0), sample_draw(3.0, 4.0)];
+        {
+            let (mut commands, mut sprites) = state.get_mut(&mut world).expect("system params");
+            sync_pool(&mut commands, &frame1, &mut pool, &mut sprites, |_| Handle::default());
+        }
+        state.apply(&mut world);
+        assert_eq!(pool.0.len(), 3);
+        for &e in &pool.0 {
+            assert_eq!(world.get::<Visibility>(e), Some(&Visibility::Inherited));
+        }
+        let tail = world.get::<Transform>(pool.0[2]).expect("tail transform");
+        assert_eq!(tail.translation.x, 3.0);
+        assert!(tail.translation.z >= 4.0);
+
+        // 2. Рост пула с 3 до 5: новые слоты 3 и 4 сразу получают Transform и Visibility::Inherited.
+        let frame2: Vec<Draw> = (10..15).map(|x| sample_draw(x as f32, 1.0)).collect();
+        {
+            let (mut commands, mut sprites) = state.get_mut(&mut world).expect("system params");
+            sync_pool(&mut commands, &frame2, &mut pool, &mut sprites, |_| Handle::default());
+        }
+        state.apply(&mut world);
+        assert_eq!(pool.0.len(), 5);
+        for (i, &e) in pool.0.iter().enumerate() {
+            assert_eq!(world.get::<Visibility>(e), Some(&Visibility::Inherited));
+            let tr = world.get::<Transform>(e).expect("sprite transform");
+            assert_eq!(tr.translation.x, (10 + i) as f32);
+        }
+
+        // 3. Сокращение до 2: первые 2 остаются видимыми, слоты 2..5 прячутся.
+        let frame3 = [sample_draw(20.0, 0.0), sample_draw(21.0, 2.0)];
+        {
+            let (mut commands, mut sprites) = state.get_mut(&mut world).expect("system params");
+            sync_pool(&mut commands, &frame3, &mut pool, &mut sprites, |_| Handle::default());
+        }
+        state.apply(&mut world);
+        assert_eq!(pool.0.len(), 5);
+        for &e in &pool.0[..2] {
+            assert_eq!(world.get::<Visibility>(e), Some(&Visibility::Inherited));
+        }
+        for &e in &pool.0[2..] {
+            assert_eq!(world.get::<Visibility>(e), Some(&Visibility::Hidden));
+        }
     }
 }
